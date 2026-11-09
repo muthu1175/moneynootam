@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MoneyNootam</string>
+    <string name="tagline">Personal Finance &amp; Expense Tracker</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_analytics">Analytics</string>
+    <string name="nav_history">History</string>
+    <string name="nav_chat">AI Bot</string>
+
+    <!-- Dashboard Strings -->
+    <string name="total_balance">Total Balance</string>
+    <string name="available_balance">Available to Spend</string>
+    <string name="total_income">Total Income</string>
+    <string name="total_savings">Saved &amp; Invested</string>
+    <string name="wealth_built">Wealth Created</string>
+    <string name="total_expense">Total Expense</string>
+    <string name="savings_rate">Savings Rate</string>
+    <string name="recent_transactions">Recent Transactions</string>
+    <string name="see_all">See All</string>
+    <string name="no_transactions_yet">No transactions yet!</string>
+    <string name="no_transactions_desc">Tap + below to add your first expense, saving, or income.</string>
+
+    <!-- Add/Edit Transaction -->
+    <string name="add_transaction">Add Transaction</string>
+    <string name="edit_transaction">Edit Transaction</string>
+    <string name="income">Income</string>
+    <string name="expense">Expense</string>
+    <string name="savings_invest">Savings &amp; Invest</string>
+    <string name="lent_to_friend">Lent to Friend 🤝</string>
+    <string name="borrower_name_hint">Friend / Person Name (e.g. Ramesh)</string>
+    <string name="status_pending">Pending Return ⏳</string>
+    <string name="status_settled">Returned / Settled ✅</string>
+    <string name="mark_as_returned">Mark Returned</string>
+    <string name="title_hint">Title (e.g. Grocery, Swiggy, Salary, Friend Loan)</string>
+    <string name="amount_hint">0.00</string>
+    <string name="select_category">Select Category</string>
+    <string name="payment_method">Payment Method</string>
+    <string name="date_time">Date &amp; Time</string>
+    <string name="note_hint">Optional Note...</string>
+    <string name="save">Save Transaction</string>
+    <string name="update">Update Transaction</string>
+    <string name="delete">Delete</string>
+    <string name="delete_confirm_msg">Are you sure you want to delete this transaction?</string>
+
+    <!-- Analytics -->
+    <string name="spending_breakdown">Spending Breakdown</string>
+    <string name="income_vs_expense">Income vs Expense</string>
+    <string name="top_categories">Top Spending Categories</string>
+    <string name="all_time">All Time</string>
+    <string name="this_month">This Month</string>
+    <string name="this_week">This Week</string>
+</resources>

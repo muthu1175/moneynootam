@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Primary Brand Palette -->
+    <color name="colorPrimary">#4F46E5</color>
+    <color name="colorPrimaryDark">#3730A3</color>
+    <color name="colorPrimaryLight">#EEF2FF</color>
+    <color name="colorAccent">#6366F1</color>
+
+    <!-- Financial Indicators -->
+    <color name="income_green">#10B981</color>
+    <color name="income_green_light">#ECFDF5</color>
+    <color name="expense_red">#EF4444</color>
+    <color name="expense_red_light">#FEF2F2</color>
+    <color name="savings_blue">#2563EB</color>
+    <color name="savings_blue_light">#EFF6FF</color>
+    <color name="savings_cyan">#0891B2</color>
+    <color name="savings_cyan_light">#ECFEFF</color>
+    <color name="gold_amber">#D97706</color>
+    <color name="gold_amber_light">#FEF3C7</color>
+    <color name="warning_amber">#F59E0B</color>
+    <color name="warning_amber_light">#FFFBEB</color>
+    <color name="lent_orange">#EA580C</color>
+    <color name="lent_orange_light">#FFF7ED</color>
+    <color name="lent_purple">#9333EA</color>
+    <color name="lent_purple_light">#FAF5FF</color>
+
+    <!-- Surfaces & Neutrals -->
+    <color name="bg_screen">#F8FAFC</color>
+    <color name="surface_card">#FFFFFF</color>
+    <color name="surface_card_subtle">#F8FAFC</color>
+    <color name="surface_glass_white">#1AFFFFFF</color>
+    <color name="surface_glass_white_hover">#2EFFFFFF</color>
+    <color name="surface_glass_border">#33FFFFFF</color>
+    <color name="card_stroke_subtle">#F1F5F9</color>
+    <color name="divider_color">#E2E8F0</color>
+    <color name="search_box_bg">#F1F5F9</color>
+    <color name="chip_bg_unselected">#F1F5F9</color>
+
+    <!-- Typography -->
+    <color name="text_primary">#0F172A</color>
+    <color name="text_secondary">#64748B</color>
+    <color name="text_muted">#94A3B8</color>
+    <color name="text_subtle">#CBD5E1</color>
+    <color name="text_white">#FFFFFF</color>
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+
+    <!-- Category Accents -->
+    <color name="cat_food">#F97316</color>
+    <color name="cat_transport">#3B82F6</color>
+    <color name="cat_shopping">#EC4899</color>
+    <color name="cat_bills">#EAB308</color>
+    <color name="cat_entertainment">#8B5CF6</color>
+    <color name="cat_health">#06B6D4</color>
+    <color name="cat_education">#14B8A6</color>
+    <color name="cat_salary">#10B981</color>
+    <color name="cat_investment">#2563EB</color>
+    <color name="cat_gold">#D97706</color>
+    <color name="cat_sip">#4F46E5</color>
+    <color name="cat_stocks">#7C3AED</color>
+    <color name="cat_fd">#0D9488</color>
+    <color name="cat_lent">#EA580C</color>
+    <color name="cat_other">#64748B</color>
+</resources>
