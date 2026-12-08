@@ -296,6 +296,13 @@
                 android:text="Lent to Friends 🤝" />
 
             <com.google.android.material.chip.Chip
+                android:id="@+id/chipFilterBorrowed"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Friend Hold 💼" />
+
+            <com.google.android.material.chip.Chip
                 android:id="@+id/chipFilterIncome"
                 style="@style/Widget.Material3.Chip.Filter"
                 android:layout_width="wrap_content"

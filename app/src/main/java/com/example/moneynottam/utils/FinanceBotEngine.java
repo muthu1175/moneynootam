@@ -215,6 +215,9 @@ public class FinanceBotEngine {
         double pendingLent = dao.getPendingLentBetweenDatesSync(start, end);
         List<Transaction> lentList = dao.getLentTransactionsSync();
 
+        double pendingBorrowed = dao.getTotalPendingBorrowedSync();
+        List<Transaction> borrowedList = dao.getBorrowedTransactionsSync();
+
         StringBuilder borrowers = new StringBuilder();
         if (lentList != null) {
             for (Transaction t : lentList) {
@@ -226,23 +229,48 @@ public class FinanceBotEngine {
             }
         }
 
+        StringBuilder heldFromFriends = new StringBuilder();
+        if (borrowedList != null) {
+            for (Transaction t : borrowedList) {
+                if (Transaction.STATUS_PENDING.equals(t.getLoanStatus())) {
+                    if (heldFromFriends.length() > 0) heldFromFriends.append(", ");
+                    String name = t.getBorrowerName() != null && !t.getBorrowerName().isEmpty() ? t.getBorrowerName() : t.getTitle();
+                    heldFromFriends.append(name).append(" (").append(CurrencyUtils.formatRupee(t.getAmount())).append(")");
+                }
+            }
+        }
+
         if (isTanglish) {
-            if (pendingLent > 0) {
-                return "🤝 **Friends-ku Kudutha Kadan (Pending Loan) Summary**:\n\n" +
-                        "• ⏳ **Total Pending Amount**: **" + CurrencyUtils.formatRupee(pendingLent) + "**\n" +
-                        (borrowers.length() > 0 ? "• 👤 **Pending From**: " + borrowers + "\n" : "") +
-                        "\n💡 **Tip**: Friend panam thirumba thandha udane, Home or History screen-la **'Mark Returned ✓'** tap pannunga, automatic-ah unga balance-la add aagidum!";
+            if (pendingLent > 0 || pendingBorrowed > 0) {
+                StringBuilder sb = new StringBuilder("🤝 **Friends Kadan & Hold Summary**:\n\n");
+                if (pendingLent > 0) {
+                    sb.append("• ⏳ **Friends-ku Kudutha Kadan (Pending)**: **").append(CurrencyUtils.formatRupee(pendingLent)).append("**\n");
+                    if (borrowers.length() > 0) sb.append("• 👤 **Pending From**: ").append(borrowers).append("\n");
+                }
+                if (pendingBorrowed > 0) {
+                    sb.append("• 💼 **Friends Vachiko-nu Thandha Kaasu (To Return)**: **").append(CurrencyUtils.formatRupee(pendingBorrowed)).append("**\n");
+                    if (heldFromFriends.length() > 0) sb.append("• 👤 **Return To**: ").append(heldFromFriends).append("\n");
+                }
+                sb.append("\n💡 **Tip**: Money settle aanadhum card-la irukura button tap panni **Returned ✓** mark pannunga!");
+                return sb.toString();
             } else {
-                return "🤝 **Friend Loans Status**: Ungalukku ippo yar kitteyum pending kadan illa! 👍 Ella money-um settle aagiyachu.";
+                return "🤝 **Friend Loans & Hold Status**: Ungalukku ippo yar kitteyum pending kadan or thiruppi thara vendiya kaasu illa! 👍 Ella settle aagiyachu.";
             }
         } else {
-            if (pendingLent > 0) {
-                return "🤝 **Pending Loans Given to Friends**:\n\n" +
-                        "• ⏳ **Total Pending to Receive**: **" + CurrencyUtils.formatRupee(pendingLent) + "**\n" +
-                        (borrowers.length() > 0 ? "• 👤 **Borrowers**: " + borrowers + "\n" : "") +
-                        "\n💡 **Tip**: When repaid, tap 'Mark Returned ✓' on the transaction card to restore the amount back into your available balance.";
+            if (pendingLent > 0 || pendingBorrowed > 0) {
+                StringBuilder sb = new StringBuilder("🤝 **Friends Loan & Held Money Summary**:\n\n");
+                if (pendingLent > 0) {
+                    sb.append("• ⏳ **Pending to Receive (Lent)**: **").append(CurrencyUtils.formatRupee(pendingLent)).append("**\n");
+                    if (borrowers.length() > 0) sb.append("• 👤 **Borrowers**: ").append(borrowers).append("\n");
+                }
+                if (pendingBorrowed > 0) {
+                    sb.append("• 💼 **Holding for Friends (To Return)**: **").append(CurrencyUtils.formatRupee(pendingBorrowed)).append("**\n");
+                    if (heldFromFriends.length() > 0) sb.append("• 👤 **Return To**: ").append(heldFromFriends).append("\n");
+                }
+                sb.append("\n💡 **Tip**: Tap the status pill on any transaction card once settled.");
+                return sb.toString();
             } else {
-                return "🤝 **Friend Loans Status**: You have no pending loans! All lent money has been settled. 👍";
+                return "🤝 **Friend Loans & Hold Status**: You have no pending lent loans or friend-held money! Everything is settled. 👍";
             }
         }
     }
@@ -339,7 +367,8 @@ public class FinanceBotEngine {
 
     private static boolean isLentKadanQuery(String q) {
         return q.contains("kadan") || q.contains("lent") || q.contains("loan") || q.contains("borrow") ||
-                q.contains("kuduthen") || q.contains("kudutha") || q.contains("friend");
+                q.contains("kuduthen") || q.contains("kudutha") || q.contains("friend") ||
+                q.contains("vachiko") || q.contains("hold") || q.contains("vangikuren");
     }
 
     private static boolean isTopSpendingQuery(String q) {

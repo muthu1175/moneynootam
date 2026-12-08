@@ -117,4 +117,16 @@ public interface TransactionDao {
 
     @Query("SELECT * FROM transactions WHERE type = 'LENT' ORDER BY date DESC")
     List<Transaction> getLentTransactionsSync();
+
+    @Query("SELECT COALESCE(SUM(amount), 0.0) FROM transactions WHERE type = 'BORROWED' AND (loanStatus = 'PENDING' OR loanStatus IS NULL)")
+    LiveData<Double> getTotalPendingBorrowed();
+
+    @Query("SELECT COALESCE(SUM(amount), 0.0) FROM transactions WHERE type = 'BORROWED' AND (loanStatus = 'PENDING' OR loanStatus IS NULL) AND date >= :startDate AND date <= :endDate")
+    LiveData<Double> getPendingBorrowedBetweenDates(long startDate, long endDate);
+
+    @Query("SELECT COALESCE(SUM(amount), 0.0) FROM transactions WHERE type = 'BORROWED' AND (loanStatus = 'PENDING' OR loanStatus IS NULL)")
+    double getTotalPendingBorrowedSync();
+
+    @Query("SELECT * FROM transactions WHERE type = 'BORROWED' ORDER BY date DESC")
+    List<Transaction> getBorrowedTransactionsSync();
 }

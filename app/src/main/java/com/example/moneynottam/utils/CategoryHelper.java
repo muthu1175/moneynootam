@@ -64,6 +64,16 @@ public class CategoryHelper {
         return list;
     }
 
+    public static List<CategoryItem> getBorrowedCategories() {
+        List<CategoryItem> list = new ArrayList<>();
+        list.add(new CategoryItem("Safe Keep (Hold)", R.drawable.ic_wallet, R.color.lent_purple));
+        list.add(new CategoryItem("Group Trip Pool", R.drawable.ic_transport, R.color.savings_cyan));
+        list.add(new CategoryItem("Shared Event / Fest", R.drawable.ic_shopping, R.color.cat_shopping));
+        list.add(new CategoryItem("Emergency Borrow", R.drawable.ic_handshake, R.color.lent_purple));
+        list.add(new CategoryItem("Other Friend Deposit", R.drawable.ic_person, R.color.lent_purple));
+        return list;
+    }
+
     public static int getCategoryIcon(String categoryName) {
         if (categoryName == null) return R.drawable.ic_other;
         switch (categoryName) {
@@ -90,6 +100,11 @@ public class CategoryHelper {
             case "Friends & Family":
             case "Other Loan Given": return R.drawable.ic_handshake;
             case "Office Colleague": return R.drawable.ic_person;
+            case "Other Friend Deposit": return R.drawable.ic_person;
+            case "Safe Keep (Hold)": return R.drawable.ic_wallet;
+            case "Group Trip Pool": return R.drawable.ic_transport;
+            case "Shared Event / Fest": return R.drawable.ic_shopping;
+            case "Emergency Borrow": return R.drawable.ic_handshake;
             case "Group Bill Split": return R.drawable.ic_shopping;
             default: return R.drawable.ic_other;
         }
@@ -117,7 +132,12 @@ public class CategoryHelper {
             case "Friends & Family":
             case "Other Loan Given": return R.color.lent_orange;
             case "Emergency Help": return R.color.warning_amber;
-            case "Office Colleague": return R.color.lent_purple;
+            case "Office Colleague":
+            case "Safe Keep (Hold)":
+            case "Emergency Borrow":
+            case "Other Friend Deposit": return R.color.lent_purple;
+            case "Group Trip Pool": return R.color.savings_cyan;
+            case "Shared Event / Fest": return R.color.cat_shopping;
             case "Group Bill Split": return R.color.cat_transport;
             default: return R.color.cat_other;
         }

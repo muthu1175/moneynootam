@@ -111,7 +111,10 @@ public class AddEditTransactionBottomSheet extends BottomSheetDialogFragment {
                     binding.layoutLentDetails.setVisibility(View.GONE);
                 } else if (checkedId == R.id.btnLent) {
                     selectedType = Transaction.TYPE_LENT;
-                    binding.layoutLentDetails.setVisibility(View.VISIBLE);
+                    configureFriendDetailsUi(false);
+                } else if (checkedId == R.id.btnBorrowed) {
+                    selectedType = Transaction.TYPE_BORROWED;
+                    configureFriendDetailsUi(true);
                 } else if (checkedId == R.id.btnIncome) {
                     selectedType = Transaction.TYPE_INCOME;
                     binding.layoutLentDetails.setVisibility(View.GONE);
@@ -119,6 +122,21 @@ public class AddEditTransactionBottomSheet extends BottomSheetDialogFragment {
                 updateCategoryChips();
             }
         });
+    }
+
+    private void configureFriendDetailsUi(boolean isBorrowedHold) {
+        binding.layoutLentDetails.setVisibility(View.VISIBLE);
+        if (isBorrowedHold) {
+            binding.tilBorrowerName.setHint("Friend's Name (Who kept money with you?)");
+            binding.tvLoanStatusLabel.setText("Return Status (Give Back Later):");
+            binding.chipLoanPending.setText("⏳ Holding (To Return)");
+            binding.chipLoanSettled.setText("✅ Returned to Friend");
+        } else {
+            binding.tilBorrowerName.setHint(getString(R.string.borrower_name_hint));
+            binding.tvLoanStatusLabel.setText("Loan Repayment Status:");
+            binding.chipLoanPending.setText(getString(R.string.status_pending));
+            binding.chipLoanSettled.setText(getString(R.string.status_settled));
+        }
     }
 
     private void setupLoanStatusGroup() {
@@ -143,6 +161,8 @@ public class AddEditTransactionBottomSheet extends BottomSheetDialogFragment {
             categories = CategoryHelper.getSavingsCategories();
         } else if (Transaction.TYPE_LENT.equals(selectedType)) {
             categories = CategoryHelper.getLentCategories();
+        } else if (Transaction.TYPE_BORROWED.equals(selectedType)) {
+            categories = CategoryHelper.getBorrowedCategories();
         } else {
             categories = CategoryHelper.getExpenseCategories();
         }
@@ -240,9 +260,14 @@ public class AddEditTransactionBottomSheet extends BottomSheetDialogFragment {
         } else if (Transaction.TYPE_SAVING.equals(selectedType)) {
             binding.toggleType.check(R.id.btnSaving);
             binding.layoutLentDetails.setVisibility(View.GONE);
-        } else if (Transaction.TYPE_LENT.equals(selectedType)) {
-            binding.toggleType.check(R.id.btnLent);
-            binding.layoutLentDetails.setVisibility(View.VISIBLE);
+        } else if (Transaction.TYPE_LENT.equals(selectedType) || Transaction.TYPE_BORROWED.equals(selectedType)) {
+            if (Transaction.TYPE_BORROWED.equals(selectedType)) {
+                binding.toggleType.check(R.id.btnBorrowed);
+                configureFriendDetailsUi(true);
+            } else {
+                binding.toggleType.check(R.id.btnLent);
+                configureFriendDetailsUi(false);
+            }
             if (existingTransaction.getBorrowerName() != null) {
                 binding.etBorrowerName.setText(existingTransaction.getBorrowerName());
             }
@@ -306,6 +331,8 @@ public class AddEditTransactionBottomSheet extends BottomSheetDialogFragment {
             if (title.isEmpty()) {
                 if (Transaction.TYPE_LENT.equals(selectedType) && !borrowerName.isEmpty()) {
                     title = "Loan to " + borrowerName;
+                } else if (Transaction.TYPE_BORROWED.equals(selectedType) && !borrowerName.isEmpty()) {
+                    title = "Held for " + borrowerName;
                 } else {
                     binding.tilTitle.setError("Please enter a title");
                     return;
@@ -346,7 +373,7 @@ public class AddEditTransactionBottomSheet extends BottomSheetDialogFragment {
                 existingTransaction.setPaymentMode(selectedPaymentMode);
                 existingTransaction.setDate(selectedCalendar.getTimeInMillis());
                 existingTransaction.setNote(note);
-                if (Transaction.TYPE_LENT.equals(selectedType)) {
+                if (Transaction.TYPE_LENT.equals(selectedType) || Transaction.TYPE_BORROWED.equals(selectedType)) {
                     existingTransaction.setBorrowerName(borrowerName);
                     existingTransaction.setLoanStatus(loanStatus);
                     existingTransaction.setSettledDate(settledDate);
@@ -358,7 +385,7 @@ public class AddEditTransactionBottomSheet extends BottomSheetDialogFragment {
                 Toast.makeText(requireContext(), "Transaction updated", Toast.LENGTH_SHORT).show();
             } else {
                 Transaction newTransaction;
-                if (Transaction.TYPE_LENT.equals(selectedType)) {
+                if (Transaction.TYPE_LENT.equals(selectedType) || Transaction.TYPE_BORROWED.equals(selectedType)) {
                     newTransaction = new Transaction(
                             title,
                             amount,

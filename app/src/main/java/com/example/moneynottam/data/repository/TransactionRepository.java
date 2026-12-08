@@ -128,6 +128,14 @@ public class TransactionRepository {
         return transactionDao.getLentTransactions();
     }
 
+    public LiveData<Double> getTotalPendingBorrowed() {
+        return transactionDao.getTotalPendingBorrowed();
+    }
+
+    public LiveData<Double> getPendingBorrowedBetweenDates(long startDate, long endDate) {
+        return transactionDao.getPendingBorrowedBetweenDates(startDate, endDate);
+    }
+
     public LiveData<Double> getOpeningBalanceBeforeDate(long startDate) {
         return transactionDao.getOpeningBalanceBeforeDate(startDate);
     }

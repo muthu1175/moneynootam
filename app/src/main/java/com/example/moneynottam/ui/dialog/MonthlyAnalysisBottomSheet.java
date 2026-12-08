@@ -60,7 +60,8 @@ public class MonthlyAnalysisBottomSheet extends BottomSheetDialogFragment {
         double expense = args.getDouble(ARG_EXPENSE, 0.0);
         double savings = args.getDouble(ARG_SAVINGS, 0.0);
 
-        notesPrefs = requireContext().getSharedPreferences("moneynottam_month_notes", Context.MODE_PRIVATE);
+        String userKey = com.example.moneynottam.utils.UserSessionManager.getSanitizedUserKey(requireContext());
+        notesPrefs = requireContext().getSharedPreferences("moneynottam_month_notes_" + userKey, Context.MODE_PRIVATE);
 
         binding.tvAnalysisMonthTitle.setText("🗓️ " + monthTitle);
         binding.tvAnalysisIncome.setText("+" + CurrencyUtils.formatRupeeCompact(income));

@@ -29,8 +29,13 @@ public class BackupRestoreManager {
     }
 
     public static String createBackupJsonSync(Context context) {
+        UserSessionManager session = new UserSessionManager(context);
+        return createBackupJsonSyncForUser(context, session.getSanitizedUserKey(), session.getUserName(), session.getUserEmail());
+    }
+
+    private static String createBackupJsonSyncForUser(Context context, String userKey, String userName, String userEmail) {
         try {
-            AppDatabase db = AppDatabase.getDatabase(context);
+            AppDatabase db = AppDatabase.getDatabaseForUser(context, userKey);
             TransactionDao txDao = db.transactionDao();
             AutoPayDao apDao = db.autoPayDao();
 
@@ -44,9 +49,8 @@ public class BackupRestoreManager {
             backupObj.put("formattedDate", new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(new Date()));
 
             // User Info
-            UserSessionManager session = new UserSessionManager(context);
-            backupObj.put("userName", session.getUserName());
-            backupObj.put("userEmail", session.getUserEmail());
+            backupObj.put("userName", userName);
+            backupObj.put("userEmail", userEmail);
 
             // Transactions Array
             JSONArray txArray = new JSONArray();
@@ -84,6 +88,7 @@ public class BackupRestoreManager {
                     rObj.put("startDate", r.getStartDate());
                     rObj.put("lastProcessedDate", r.getLastProcessedDate());
                     rObj.put("note", r.getNote());
+                    rObj.put("deductionDay", r.getDeductionDay());
                     apArray.put(rObj);
                 }
             }
@@ -96,13 +101,42 @@ public class BackupRestoreManager {
         }
     }
 
+    private static File getUserSnapshotFile(Context context, String userKey) {
+        File backupDir = new File(context.getExternalFilesDir(null), "backups");
+        return new File(backupDir, "moneynootam_auto_backup_" + userKey + ".json");
+    }
+
+    private static File getLegacySnapshotFile(Context context) {
+        File backupDir = new File(context.getExternalFilesDir(null), "backups");
+        return new File(backupDir, "moneynootam_auto_backup.json");
+    }
+
+    public static String getLegacySnapshotOwnerEmail(Context context) {
+        try {
+            File legacy = getLegacySnapshotFile(context);
+            if (!legacy.exists() || legacy.length() <= 20) return null;
+            byte[] data = new byte[(int) legacy.length()];
+            try (FileInputStream fis = new FileInputStream(legacy)) {
+                fis.read(data);
+            }
+            JSONObject obj = new JSONObject(new String(data, StandardCharsets.UTF_8));
+            String email = obj.optString("userEmail", "");
+            return email.isEmpty() ? null : email;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     public static void autoRestoreIfEmptyAsync(Context context) {
+        final Context appContext = context.getApplicationContext();
+        final UserSessionManager session = new UserSessionManager(appContext);
+        final String userKey = session.getSanitizedUserKey();
         AppDatabase.databaseWriteExecutor.execute(() -> {
             try {
-                AppDatabase db = AppDatabase.getDatabase(context);
+                AppDatabase db = AppDatabase.getDatabaseForUser(appContext, userKey);
                 int count = db.transactionDao().getTotalTransactionCountSync();
-                if (count == 0 && hasLocalSnapshot(context)) {
-                    restoreLocalSnapshot(context, null);
+                if (count == 0 && hasLocalSnapshotForUser(appContext, userKey)) {
+                    restoreLocalSnapshotForUser(appContext, userKey, null);
                 }
             } catch (Exception e) {
                 e.printStackTrace();
@@ -111,13 +145,19 @@ public class BackupRestoreManager {
     }
 
     public static void autoSaveLocalSnapshot(Context context) {
+        final Context appContext = context.getApplicationContext();
+        final UserSessionManager session = new UserSessionManager(appContext);
+        if (!session.isLoggedIn()) return;
+        final String userKey = session.getSanitizedUserKey();
+        final String userName = session.getUserName();
+        final String userEmail = session.getUserEmail();
         AppDatabase.databaseWriteExecutor.execute(() -> {
             try {
-                String json = createBackupJsonSync(context);
+                String json = createBackupJsonSyncForUser(appContext, userKey, userName, userEmail);
                 if (json != null) {
-                    File backupDir = new File(context.getExternalFilesDir(null), "backups");
-                    if (!backupDir.exists()) backupDir.mkdirs();
-                    File snapshotFile = new File(backupDir, "moneynootam_auto_backup.json");
+                    File snapshotFile = getUserSnapshotFile(appContext, userKey);
+                    File backupDir = snapshotFile.getParentFile();
+                    if (backupDir != null && !backupDir.exists()) backupDir.mkdirs();
                     try (FileOutputStream fos = new FileOutputStream(snapshotFile)) {
                         fos.write(json.getBytes(StandardCharsets.UTF_8));
                     }
@@ -129,39 +169,61 @@ public class BackupRestoreManager {
     }
 
     public static boolean hasLocalSnapshot(Context context) {
-        File backupDir = new File(context.getExternalFilesDir(null), "backups");
-        File snapshotFile = new File(backupDir, "moneynootam_auto_backup.json");
-        return snapshotFile.exists() && snapshotFile.length() > 20;
+        String userKey = UserSessionManager.getSanitizedUserKey(context);
+        return hasLocalSnapshotForUser(context, userKey);
+    }
+
+    private static boolean hasLocalSnapshotForUser(Context context, String userKey) {
+        File snapshotFile = getUserSnapshotFile(context, userKey);
+        if (snapshotFile.exists() && snapshotFile.length() > 20) {
+            return true;
+        }
+        String legacyOwner = getLegacySnapshotOwnerEmail(context);
+        return legacyOwner != null && UserSessionManager.sanitizeUserKey(legacyOwner).equals(userKey);
     }
 
     public static void restoreLocalSnapshot(Context context, RestoreCallback callback) {
-        AppDatabase.databaseWriteExecutor.execute(() -> {
-            try {
-                File backupDir = new File(context.getExternalFilesDir(null), "backups");
-                File snapshotFile = new File(backupDir, "moneynootam_auto_backup.json");
-                if (!snapshotFile.exists()) {
-                    if (callback != null) callback.onError("No auto backup snapshot found.");
-                    return;
+        final Context appContext = context.getApplicationContext();
+        final String userKey = UserSessionManager.getSanitizedUserKey(appContext);
+        AppDatabase.databaseWriteExecutor.execute(() -> restoreLocalSnapshotForUser(appContext, userKey, callback));
+    }
+
+    private static void restoreLocalSnapshotForUser(Context appContext, String userKey, RestoreCallback callback) {
+        try {
+            File snapshotFile = getUserSnapshotFile(appContext, userKey);
+            if (!snapshotFile.exists()) {
+                String legacyOwner = getLegacySnapshotOwnerEmail(appContext);
+                if (legacyOwner != null && UserSessionManager.sanitizeUserKey(legacyOwner).equals(userKey)) {
+                    snapshotFile = getLegacySnapshotFile(appContext);
                 }
-
-                FileInputStream fis = new FileInputStream(snapshotFile);
-                byte[] data = new byte[(int) snapshotFile.length()];
-                fis.read(data);
-                fis.close();
-
-                String json = new String(data, StandardCharsets.UTF_8);
-                restoreBackupFromJsonSync(context, json, callback);
-            } catch (Exception e) {
-                e.printStackTrace();
-                if (callback != null) callback.onError(e.getMessage());
             }
-        });
+            if (!snapshotFile.exists()) {
+                if (callback != null) callback.onError("No auto backup snapshot found.");
+                return;
+            }
+
+            byte[] data = new byte[(int) snapshotFile.length()];
+            try (FileInputStream fis = new FileInputStream(snapshotFile)) {
+                fis.read(data);
+            }
+
+            String json = new String(data, StandardCharsets.UTF_8);
+            restoreBackupFromJsonSyncForUser(appContext, userKey, json, callback);
+        } catch (Exception e) {
+            e.printStackTrace();
+            if (callback != null) callback.onError(e.getMessage());
+        }
     }
 
     public static void restoreBackupFromJsonSync(Context context, String jsonString, RestoreCallback callback) {
+        String userKey = UserSessionManager.getSanitizedUserKey(context);
+        restoreBackupFromJsonSyncForUser(context, userKey, jsonString, callback);
+    }
+
+    private static void restoreBackupFromJsonSyncForUser(Context context, String userKey, String jsonString, RestoreCallback callback) {
         try {
             JSONObject backupObj = new JSONObject(jsonString);
-            AppDatabase db = AppDatabase.getDatabase(context);
+            AppDatabase db = AppDatabase.getDatabaseForUser(context, userKey);
             TransactionDao txDao = db.transactionDao();
             AutoPayDao apDao = db.autoPayDao();
 
@@ -201,6 +263,7 @@ public class BackupRestoreManager {
                     r.setStartDate(rObj.optLong("startDate", System.currentTimeMillis()));
                     r.setLastProcessedDate(rObj.optLong("lastProcessedDate", 0));
                     r.setNote(rObj.optString("note", ""));
+                    r.setDeductionDay(rObj.optInt("deductionDay", 1));
                     apDao.insert(r);
                     apCount++;
                 }

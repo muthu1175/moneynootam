@@ -106,6 +106,19 @@
                     app:strokeColor="@color/lent_orange" />
 
                 <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnBorrowed"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="44dp"
+                    android:paddingHorizontal="12dp"
+                    android:text="Friend Hold 💼"
+                    android:textColor="@color/lent_purple"
+                    android:textSize="12sp"
+                    app:icon="@drawable/ic_wallet"
+                    app:iconTint="@color/lent_purple"
+                    app:strokeColor="@color/lent_purple" />
+
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnIncome"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="wrap_content"
@@ -154,6 +167,7 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <TextView
+                android:id="@+id/tvLoanStatusLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="6dp"

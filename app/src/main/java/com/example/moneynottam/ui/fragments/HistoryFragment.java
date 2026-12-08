@@ -196,6 +196,8 @@ public class HistoryFragment extends Fragment implements TransactionAdapter.OnTr
                     currentFilterType = Transaction.TYPE_EXPENSE;
                 } else if (id == R.id.chipFilterLent) {
                     currentFilterType = Transaction.TYPE_LENT;
+                } else if (id == R.id.chipFilterBorrowed) {
+                    currentFilterType = Transaction.TYPE_BORROWED;
                 } else if (id == R.id.chipFilterIncome) {
                     currentFilterType = Transaction.TYPE_INCOME;
                 } else {
@@ -252,15 +254,21 @@ public class HistoryFragment extends Fragment implements TransactionAdapter.OnTr
 
     @Override
     public void onLoanStatusToggle(Transaction transaction) {
+        String friendName = (transaction.getBorrowerName() != null && !transaction.getBorrowerName().trim().isEmpty())
+                ? transaction.getBorrowerName().trim()
+                : "Friend";
+        boolean isBorrowed = Transaction.TYPE_BORROWED.equals(transaction.getType());
+
         if (Transaction.STATUS_PENDING.equals(transaction.getLoanStatus())) {
             viewModel.markLoanAsSettled(transaction);
-            String borrower = (transaction.getBorrowerName() != null && !transaction.getBorrowerName().trim().isEmpty())
-                    ? transaction.getBorrowerName().trim()
-                    : "Friend";
-            Toast.makeText(requireContext(), "Loan from " + borrower + " marked as Returned! " + CurrencyUtils.formatRupee(transaction.getAmount()) + " added back to balance.", Toast.LENGTH_SHORT).show();
+            if (isBorrowed) {
+                Toast.makeText(requireContext(), "Returned " + CurrencyUtils.formatRupee(transaction.getAmount()) + " back to " + friendName + "! ✅", Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(requireContext(), "Loan from " + friendName + " marked as Returned! " + CurrencyUtils.formatRupee(transaction.getAmount()) + " added back to balance.", Toast.LENGTH_SHORT).show();
+            }
         } else {
             viewModel.markLoanAsPending(transaction);
-            Toast.makeText(requireContext(), "Loan marked as Pending.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(requireContext(), isBorrowed ? "Marked as Holding (To Return)." : "Loan marked as Pending.", Toast.LENGTH_SHORT).show();
         }
     }
 

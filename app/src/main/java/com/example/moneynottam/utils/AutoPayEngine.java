@@ -97,7 +97,7 @@ public class AutoPayEngine {
                         }
 
                     } else if (AutoPayRule.FREQ_MONTHLY.equalsIgnoreCase(rule.getFrequency())) {
-                        // Monthly rule processing
+                        // Monthly rule processing based on user-selected deductionDay (1-31)
                         Calendar currentCal = Calendar.getInstance();
                         String currentMonthKey = new SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(currentCal.getTime());
 
@@ -106,13 +106,34 @@ public class AutoPayEngine {
                             lastMonthKey = new SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(rule.getLastProcessedDate());
                         }
 
-                        if (!currentMonthKey.equals(lastMonthKey)) {
-                            // First execution for this month
+                        int targetDay = rule.getDeductionDay() >= 1 ? rule.getDeductionDay() : 1;
+                        int maxDayInMonth = currentCal.getActualMaximum(Calendar.DAY_OF_MONTH);
+                        int effectiveDay = Math.min(targetDay, maxDayInMonth);
+                        int todayDay = currentCal.get(Calendar.DAY_OF_MONTH);
+
+                        // If newly created this month after the chosen day, wait for next month's date
+                        boolean createdAfterDayThisMonth = false;
+                        if (rule.getLastProcessedDate() == 0 && rule.getStartDate() > 0) {
+                            Calendar startCal = Calendar.getInstance();
+                            startCal.setTimeInMillis(rule.getStartDate());
+                            String startMonthKey = new SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(startCal.getTime());
+                            if (currentMonthKey.equals(startMonthKey) && startCal.get(Calendar.DAY_OF_MONTH) > effectiveDay) {
+                                createdAfterDayThisMonth = true;
+                            }
+                        }
+
+                        if (!currentMonthKey.equals(lastMonthKey) && todayDay >= effectiveDay && !createdAfterDayThisMonth) {
+                            // First execution for this month on/after scheduled deductionDay
                             long execTime = now;
                             String formattedDay = dateFormat.format(now);
                             String title = rule.getTitle();
                             if (title == null || title.trim().isEmpty()) {
                                 title = "Monthly " + rule.getCategory() + " SIP";
+                            }
+
+                            String note = "⚡ Monthly AutoPay (" + formatDayOrdinal(targetDay) + ") for " + formattedDay;
+                            if (rule.getNote() != null && !rule.getNote().trim().isEmpty()) {
+                                note = rule.getNote().trim() + " (" + formattedDay + ")";
                             }
 
                             Transaction autoTx = new Transaction(
@@ -122,7 +143,7 @@ public class AutoPayEngine {
                                     Transaction.TYPE_SAVING,
                                     execTime,
                                     "AutoPay",
-                                    "⚡ Monthly SIP AutoPay for " + formattedDay
+                                    note
                             );
 
                             transactionDao.insert(autoTx);
@@ -146,5 +167,18 @@ public class AutoPayEngine {
                 }
             }
         });
+    }
+
+    public static String formatDayOrdinal(int day) {
+        int safeDay = Math.max(1, Math.min(31, day));
+        if (safeDay >= 11 && safeDay <= 13) {
+            return safeDay + "th";
+        }
+        switch (safeDay % 10) {
+            case 1: return safeDay + "st";
+            case 2: return safeDay + "nd";
+            case 3: return safeDay + "rd";
+            default: return safeDay + "th";
+        }
     }
 }

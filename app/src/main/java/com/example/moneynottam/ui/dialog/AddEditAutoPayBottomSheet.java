@@ -23,6 +23,7 @@ public class AddEditAutoPayBottomSheet extends BottomSheetDialogFragment {
 
     private String selectedCategory = "Gold";
     private String selectedFrequency = AutoPayRule.FREQ_DAILY;
+    private int selectedDeductionDay = 1;
 
     public static AddEditAutoPayBottomSheet newInstance(@Nullable AutoPayRule rule) {
         AddEditAutoPayBottomSheet sheet = new AddEditAutoPayBottomSheet();
@@ -75,6 +76,7 @@ public class AddEditAutoPayBottomSheet extends BottomSheetDialogFragment {
         viewModel = new ViewModelProvider(requireActivity()).get(TransactionViewModel.class);
 
         setupChips();
+        setupMonthlyDayPicker();
         setupQuickAmounts();
         populateExistingData();
         setupListeners();
@@ -134,11 +136,48 @@ public class AddEditAutoPayBottomSheet extends BottomSheetDialogFragment {
                 int id = checkedIds.get(0);
                 if (id == R.id.chipDaily) {
                     selectedFrequency = AutoPayRule.FREQ_DAILY;
+                    binding.layoutMonthlyDay.setVisibility(View.GONE);
                 } else if (id == R.id.chipMonthly) {
                     selectedFrequency = AutoPayRule.FREQ_MONTHLY;
+                    binding.layoutMonthlyDay.setVisibility(View.VISIBLE);
                 }
             }
         });
+    }
+
+    private void setupMonthlyDayPicker() {
+        binding.btnDay1.setOnClickListener(v -> setSelectedMonthlyDay(1));
+        binding.btnDay5.setOnClickListener(v -> setSelectedMonthlyDay(5));
+        binding.btnDay10.setOnClickListener(v -> setSelectedMonthlyDay(10));
+        binding.btnDay15.setOnClickListener(v -> setSelectedMonthlyDay(15));
+        binding.btnPickCustomDay.setOnClickListener(v -> showDayPickerDialog());
+        updateMonthlyDayText();
+    }
+
+    private void setSelectedMonthlyDay(int day) {
+        selectedDeductionDay = Math.max(1, Math.min(31, day));
+        updateMonthlyDayText();
+    }
+
+    private void updateMonthlyDayText() {
+        String ord = com.example.moneynottam.utils.AutoPayEngine.formatDayOrdinal(selectedDeductionDay);
+        binding.btnPickCustomDay.setText("🗓️ Day: " + ord + " ▾");
+        binding.tvMonthlyDayLabel.setText("Deduct on: " + ord + " of every month");
+    }
+
+    private void showDayPickerDialog() {
+        String[] dayLabels = new String[31];
+        for (int i = 0; i < 31; i++) {
+            dayLabels[i] = com.example.moneynottam.utils.AutoPayEngine.formatDayOrdinal(i + 1) + " of every month";
+        }
+        new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                .setTitle("Select Monthly Deduction Date")
+                .setSingleChoiceItems(dayLabels, selectedDeductionDay - 1, (dialog, which) -> {
+                    setSelectedMonthlyDay(which + 1);
+                    dialog.dismiss();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private void populateExistingData() {
@@ -152,6 +191,8 @@ public class AddEditAutoPayBottomSheet extends BottomSheetDialogFragment {
 
             selectedCategory = existingRule.getCategory();
             selectedFrequency = existingRule.getFrequency();
+            selectedDeductionDay = existingRule.getDeductionDay() >= 1 ? existingRule.getDeductionDay() : 1;
+            updateMonthlyDayText();
 
             if ("Gold".equalsIgnoreCase(selectedCategory)) binding.chipGold.setChecked(true);
             else if ("Silver".equalsIgnoreCase(selectedCategory)) binding.chipSilver.setChecked(true);
@@ -161,8 +202,10 @@ public class AddEditAutoPayBottomSheet extends BottomSheetDialogFragment {
 
             if (AutoPayRule.FREQ_MONTHLY.equalsIgnoreCase(selectedFrequency)) {
                 binding.chipMonthly.setChecked(true);
+                binding.layoutMonthlyDay.setVisibility(View.VISIBLE);
             } else {
                 binding.chipDaily.setChecked(true);
+                binding.layoutMonthlyDay.setVisibility(View.GONE);
             }
         }
     }
@@ -177,7 +220,8 @@ public class AddEditAutoPayBottomSheet extends BottomSheetDialogFragment {
         String note = binding.etNote.getText() != null ? binding.etNote.getText().toString().trim() : "";
 
         if (title.isEmpty()) {
-            title = "Daily " + selectedCategory + " AutoPay";
+            title = (AutoPayRule.FREQ_MONTHLY.equalsIgnoreCase(selectedFrequency) ? "Monthly " : "Daily ")
+                    + selectedCategory + " AutoPay";
         }
 
         if (amountStr.isEmpty()) {
@@ -202,6 +246,7 @@ public class AddEditAutoPayBottomSheet extends BottomSheetDialogFragment {
             existingRule.setAmount(amount);
             existingRule.setCategory(selectedCategory);
             existingRule.setFrequency(selectedFrequency);
+            existingRule.setDeductionDay(selectedDeductionDay);
             existingRule.setNote(note);
             viewModel.updateAutoPayRule(existingRule);
             Toast.makeText(requireContext(), "AutoPay rule updated!", Toast.LENGTH_SHORT).show();
@@ -212,10 +257,14 @@ public class AddEditAutoPayBottomSheet extends BottomSheetDialogFragment {
                     selectedCategory,
                     selectedFrequency,
                     System.currentTimeMillis(),
-                    note
+                    note,
+                    selectedDeductionDay
             );
             viewModel.insertAutoPayRule(newRule);
-            Toast.makeText(requireContext(), "⚡ AutoPay started! Will automatically log " + selectedCategory + " savings daily.", Toast.LENGTH_LONG).show();
+            String msg = AutoPayRule.FREQ_MONTHLY.equalsIgnoreCase(selectedFrequency)
+                    ? "⚡ Monthly AutoPay set for " + com.example.moneynottam.utils.AutoPayEngine.formatDayOrdinal(selectedDeductionDay) + " of every month!"
+                    : "⚡ AutoPay started! Will automatically log " + selectedCategory + " savings daily.";
+            Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show();
         }
 
         dismiss();

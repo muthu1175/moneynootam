@@ -39,6 +39,7 @@ public class HomeFragment extends Fragment implements TransactionAdapter.OnTrans
     private androidx.lifecycle.LiveData<Double> currentSavingsLiveData;
     private androidx.lifecycle.LiveData<Double> currentExpenseLiveData;
     private androidx.lifecycle.LiveData<Double> currentPendingLentLiveData;
+    private androidx.lifecycle.LiveData<Double> currentPendingBorrowedLiveData;
     private androidx.lifecycle.LiveData<Double> currentOpeningBalanceLiveData;
     private androidx.lifecycle.LiveData<List<Transaction>> currentTransactionsLiveData;
 
@@ -46,6 +47,7 @@ public class HomeFragment extends Fragment implements TransactionAdapter.OnTrans
     private double monthlySavings = 0.0;
     private double monthlyExpense = 0.0;
     private double monthlyPendingLent = 0.0;
+    private double totalPendingBorrowed = 0.0;
     private double openingCarryoverBalance = 0.0;
 
     @Nullable
@@ -175,8 +177,15 @@ public class HomeFragment extends Fragment implements TransactionAdapter.OnTrans
         if (currentSavingsLiveData != null) currentSavingsLiveData.removeObservers(getViewLifecycleOwner());
         if (currentExpenseLiveData != null) currentExpenseLiveData.removeObservers(getViewLifecycleOwner());
         if (currentPendingLentLiveData != null) currentPendingLentLiveData.removeObservers(getViewLifecycleOwner());
+        if (currentPendingBorrowedLiveData != null) currentPendingBorrowedLiveData.removeObservers(getViewLifecycleOwner());
         if (currentOpeningBalanceLiveData != null) currentOpeningBalanceLiveData.removeObservers(getViewLifecycleOwner());
         if (currentTransactionsLiveData != null) currentTransactionsLiveData.removeObservers(getViewLifecycleOwner());
+
+        currentPendingBorrowedLiveData = viewModel.getTotalPendingBorrowed();
+        currentPendingBorrowedLiveData.observe(getViewLifecycleOwner(), borrowed -> {
+            totalPendingBorrowed = borrowed != null ? borrowed : 0.0;
+            updateBalanceSubLabel();
+        });
 
         if (isThisMonthOnly) {
             binding.tvActiveMonthBadge.setText("🗓️ " + DateUtils.getCurrentMonthName());
@@ -290,8 +299,17 @@ public class HomeFragment extends Fragment implements TransactionAdapter.OnTrans
     private void updateCalculatedBalance() {
         double balance = openingCarryoverBalance + monthlyIncome - monthlyExpense - monthlySavings - monthlyPendingLent;
         binding.tvTotalBalance.setText(CurrencyUtils.formatRupee(balance));
+        updateBalanceSubLabel();
+    }
 
-        if (openingCarryoverBalance > 0) {
+    private void updateBalanceSubLabel() {
+        if (binding == null) return;
+        if (isThisMonthOnly && openingCarryoverBalance > 0 && totalPendingBorrowed > 0) {
+            binding.tvBalanceLabel.setText("Incl. " + CurrencyUtils.formatRupeeCompact(openingCarryoverBalance)
+                    + " carryover • 💼 Holding " + CurrencyUtils.formatRupeeCompact(totalPendingBorrowed) + " for friends");
+        } else if (totalPendingBorrowed > 0) {
+            binding.tvBalanceLabel.setText("💼 Holding " + CurrencyUtils.formatRupeeCompact(totalPendingBorrowed) + " safely for friends");
+        } else if (isThisMonthOnly && openingCarryoverBalance > 0) {
             binding.tvBalanceLabel.setText("Available to Spend (incl. " + CurrencyUtils.formatRupeeCompact(openingCarryoverBalance) + " from last month)");
         } else {
             binding.tvBalanceLabel.setText(R.string.available_balance);
@@ -311,15 +329,21 @@ public class HomeFragment extends Fragment implements TransactionAdapter.OnTrans
 
     @Override
     public void onLoanStatusToggle(Transaction transaction) {
+        String friendName = (transaction.getBorrowerName() != null && !transaction.getBorrowerName().trim().isEmpty())
+                ? transaction.getBorrowerName().trim()
+                : "Friend";
+        boolean isBorrowed = Transaction.TYPE_BORROWED.equals(transaction.getType());
+
         if (Transaction.STATUS_PENDING.equals(transaction.getLoanStatus())) {
             viewModel.markLoanAsSettled(transaction);
-            String borrower = (transaction.getBorrowerName() != null && !transaction.getBorrowerName().trim().isEmpty())
-                    ? transaction.getBorrowerName().trim()
-                    : "Friend";
-            Toast.makeText(requireContext(), "Loan from " + borrower + " marked as Returned! " + CurrencyUtils.formatRupee(transaction.getAmount()) + " added back to balance.", Toast.LENGTH_SHORT).show();
+            if (isBorrowed) {
+                Toast.makeText(requireContext(), "Returned " + CurrencyUtils.formatRupee(transaction.getAmount()) + " back to " + friendName + "! ✅", Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(requireContext(), "Loan from " + friendName + " marked as Returned! " + CurrencyUtils.formatRupee(transaction.getAmount()) + " added back to balance.", Toast.LENGTH_SHORT).show();
+            }
         } else {
             viewModel.markLoanAsPending(transaction);
-            Toast.makeText(requireContext(), "Loan marked as Pending.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(requireContext(), isBorrowed ? "Marked as Holding (To Return)." : "Loan marked as Pending.", Toast.LENGTH_SHORT).show();
         }
     }
 

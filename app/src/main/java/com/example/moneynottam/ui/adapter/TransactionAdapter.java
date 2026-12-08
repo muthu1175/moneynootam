@@ -130,6 +130,35 @@ public class TransactionAdapter extends ListAdapter<Transaction, TransactionAdap
                         listener.onLoanStatusToggle(transaction);
                     }
                 });
+            } else if (Transaction.TYPE_BORROWED.equals(transaction.getType())) {
+                boolean isSettled = Transaction.STATUS_SETTLED.equals(transaction.getLoanStatus());
+                String friendName = (transaction.getBorrowerName() != null && !transaction.getBorrowerName().trim().isEmpty())
+                        ? transaction.getBorrowerName().trim()
+                        : "Friend";
+
+                binding.btnQuickMarkReturned.setVisibility(ViewGroup.VISIBLE);
+
+                if (isSettled) {
+                    binding.tvAmount.setText("✓ " + CurrencyUtils.formatRupee(transaction.getAmount()));
+                    binding.tvAmount.setTextColor(ContextCompat.getColor(context, R.color.text_secondary));
+                    binding.tvSubtitle.setText("Returned to " + friendName + " • " + transaction.getCategory() + " • " + DateUtils.formatDate(transaction.getDate()));
+                    binding.btnQuickMarkReturned.setText("✅ Returned");
+                    binding.btnQuickMarkReturned.setBackgroundTintList(ColorStateList.valueOf(ContextCompat.getColor(context, R.color.income_green_light)));
+                    binding.btnQuickMarkReturned.setTextColor(ContextCompat.getColor(context, R.color.income_green));
+                } else {
+                    binding.tvAmount.setText("💼 " + CurrencyUtils.formatRupee(transaction.getAmount()));
+                    binding.tvAmount.setTextColor(ContextCompat.getColor(context, R.color.lent_purple));
+                    binding.tvSubtitle.setText("Held for " + friendName + " • " + transaction.getCategory() + " • " + DateUtils.formatDate(transaction.getDate()));
+                    binding.btnQuickMarkReturned.setText("⏳ To Return");
+                    binding.btnQuickMarkReturned.setBackgroundTintList(ColorStateList.valueOf(ContextCompat.getColor(context, R.color.lent_purple_light)));
+                    binding.btnQuickMarkReturned.setTextColor(ContextCompat.getColor(context, R.color.lent_purple));
+                }
+
+                binding.btnQuickMarkReturned.setOnClickListener(v -> {
+                    if (listener != null) {
+                        listener.onLoanStatusToggle(transaction);
+                    }
+                });
             } else {
                 binding.tvAmount.setText("-" + CurrencyUtils.formatRupee(transaction.getAmount()));
                 binding.tvAmount.setTextColor(ContextCompat.getColor(context, R.color.expense_red));

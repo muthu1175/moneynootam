@@ -23,15 +23,22 @@ public class AutoPayRule implements Serializable {
     private long startDate;        // rule creation / start timestamp
     private long lastProcessedDate;// timestamp of when the deduction was last processed
     private String note;
+    private int deductionDay = 1;  // Day of month (1-31) for MONTHLY AutoPay
 
     public AutoPayRule() {
         this.active = true;
         this.type = Transaction.TYPE_SAVING;
         this.frequency = FREQ_DAILY;
+        this.deductionDay = 1;
     }
 
     @Ignore
     public AutoPayRule(String title, double amount, String category, String frequency, long startDate, String note) {
+        this(title, amount, category, frequency, startDate, note, 1);
+    }
+
+    @Ignore
+    public AutoPayRule(String title, double amount, String category, String frequency, long startDate, String note, int deductionDay) {
         this.title = title;
         this.amount = amount;
         this.category = category;
@@ -41,6 +48,7 @@ public class AutoPayRule implements Serializable {
         this.startDate = startDate;
         this.lastProcessedDate = 0;
         this.note = note;
+        this.deductionDay = (deductionDay >= 1 && deductionDay <= 31) ? deductionDay : 1;
     }
 
     public long getId() {
@@ -121,5 +129,13 @@ public class AutoPayRule implements Serializable {
 
     public void setNote(String note) {
         this.note = note;
+    }
+
+    public int getDeductionDay() {
+        return deductionDay;
+    }
+
+    public void setDeductionDay(int deductionDay) {
+        this.deductionDay = (deductionDay >= 1 && deductionDay <= 31) ? deductionDay : 1;
     }
 }

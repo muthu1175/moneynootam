@@ -12,6 +12,7 @@ public class Transaction implements Serializable {
     public static final String TYPE_INCOME = "INCOME";
     public static final String TYPE_SAVING = "SAVING";
     public static final String TYPE_LENT = "LENT";
+    public static final String TYPE_BORROWED = "BORROWED"; // Money held safely for a friend (to return later)
 
     public static final String STATUS_PENDING = "PENDING";
     public static final String STATUS_SETTLED = "SETTLED";
@@ -41,7 +42,7 @@ public class Transaction implements Serializable {
         this.date = date;
         this.paymentMode = paymentMode;
         this.note = note;
-        if (TYPE_LENT.equals(type)) {
+        if (TYPE_LENT.equals(type) || TYPE_BORROWED.equals(type)) {
             this.loanStatus = STATUS_PENDING;
         }
     }

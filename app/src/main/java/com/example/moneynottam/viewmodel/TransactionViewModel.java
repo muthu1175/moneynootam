@@ -146,6 +146,14 @@ public class TransactionViewModel extends AndroidViewModel {
         return repository.getLentTransactions();
     }
 
+    public LiveData<Double> getTotalPendingBorrowed() {
+        return repository.getTotalPendingBorrowed();
+    }
+
+    public LiveData<Double> getPendingBorrowedBetweenDates(long start, long end) {
+        return repository.getPendingBorrowedBetweenDates(start, end);
+    }
+
     public void markLoanAsSettled(Transaction transaction) {
         if (transaction != null) {
             repository.updateLoanStatus(transaction.getId(), Transaction.STATUS_SETTLED, System.currentTimeMillis());

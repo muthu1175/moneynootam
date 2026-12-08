@@ -38,6 +38,7 @@ public class AutoPayAdapter extends ListAdapter<AutoPayRule, AutoPayAdapter.Auto
         public boolean areContentsTheSame(@NonNull AutoPayRule oldItem, @NonNull AutoPayRule newItem) {
             return oldItem.isActive() == newItem.isActive()
                     && Double.compare(oldItem.getAmount(), newItem.getAmount()) == 0
+                    && oldItem.getDeductionDay() == newItem.getDeductionDay()
                     && Objects.equals(oldItem.getTitle(), newItem.getTitle())
                     && Objects.equals(oldItem.getFrequency(), newItem.getFrequency())
                     && Objects.equals(oldItem.getCategory(), newItem.getCategory())
@@ -77,7 +78,7 @@ public class AutoPayAdapter extends ListAdapter<AutoPayRule, AutoPayAdapter.Auto
             binding.tvAutoPayTitle.setText(rule.getTitle());
 
             String freqText = AutoPayRule.FREQ_MONTHLY.equalsIgnoreCase(rule.getFrequency())
-                    ? "🗓️ Monthly • " + rule.getCategory()
+                    ? "🗓️ Monthly (" + com.example.moneynottam.utils.AutoPayEngine.formatDayOrdinal(rule.getDeductionDay()) + ") • " + rule.getCategory()
                     : "⚡ Daily • " + rule.getCategory();
             binding.tvFrequencyBadge.setText(freqText);
 
