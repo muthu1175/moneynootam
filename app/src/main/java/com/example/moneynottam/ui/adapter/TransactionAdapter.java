@@ -43,13 +43,17 @@ public class TransactionAdapter extends ListAdapter<Transaction, TransactionAdap
                     (oldItem.getLoanStatus() != null && oldItem.getLoanStatus().equals(newItem.getLoanStatus()));
             boolean sameBorrower = (oldItem.getBorrowerName() == null && newItem.getBorrowerName() == null) ||
                     (oldItem.getBorrowerName() != null && oldItem.getBorrowerName().equals(newItem.getBorrowerName()));
-            return oldItem.getAmount() == newItem.getAmount() &&
+            boolean sameHistory = (oldItem.getPartialHistory() == null && newItem.getPartialHistory() == null) ||
+                    (oldItem.getPartialHistory() != null && oldItem.getPartialHistory().equals(newItem.getPartialHistory()));
+            return Double.compare(oldItem.getAmount(), newItem.getAmount()) == 0 &&
+                    Double.compare(oldItem.getReturnedAmount(), newItem.getReturnedAmount()) == 0 &&
                     oldItem.getTitle().equals(newItem.getTitle()) &&
                     oldItem.getType().equals(newItem.getType()) &&
                     oldItem.getDate() == newItem.getDate() &&
                     oldItem.getCategory().equals(newItem.getCategory()) &&
                     sameStatus &&
-                    sameBorrower;
+                    sameBorrower &&
+                    sameHistory;
         }
     };
 
@@ -79,9 +83,12 @@ public class TransactionAdapter extends ListAdapter<Transaction, TransactionAdap
 
             binding.tvTitle.setText(transaction.getTitle());
 
-            // Subtitle: Category • Payment Mode • Formatted Date
+            // Subtitle: Category • Payment Mode • Formatted Date (+ Note if present)
             String subtitle = transaction.getCategory() + " • " + transaction.getPaymentMode() +
                     " • " + DateUtils.formatDate(transaction.getDate());
+            if (transaction.getNote() != null && !transaction.getNote().trim().isEmpty()) {
+                subtitle += "\n📝 " + transaction.getNote().trim();
+            }
             binding.tvSubtitle.setText(subtitle);
 
             // Icon & Color
@@ -117,10 +124,15 @@ public class TransactionAdapter extends ListAdapter<Transaction, TransactionAdap
                     binding.btnQuickMarkReturned.setBackgroundTintList(ColorStateList.valueOf(ContextCompat.getColor(context, R.color.income_green_light)));
                     binding.btnQuickMarkReturned.setTextColor(ContextCompat.getColor(context, R.color.income_green));
                 } else {
-                    binding.tvAmount.setText("-" + CurrencyUtils.formatRupee(transaction.getAmount()));
+                    double remaining = transaction.getRemainingAmount();
+                    double returned = transaction.getReturnedAmount();
+                    binding.tvAmount.setText("-" + CurrencyUtils.formatRupee(remaining));
                     binding.tvAmount.setTextColor(ContextCompat.getColor(context, R.color.lent_orange));
-                    binding.tvSubtitle.setText(borrower + " • " + transaction.getCategory() + " • " + DateUtils.formatDate(transaction.getDate()));
-                    binding.btnQuickMarkReturned.setText("⏳ Pending");
+                    String splitInfo = returned > 0
+                            ? " • Paid " + CurrencyUtils.formatRupeeCompact(returned) + " of " + CurrencyUtils.formatRupeeCompact(transaction.getAmount())
+                            : "";
+                    binding.tvSubtitle.setText(borrower + " • " + transaction.getCategory() + splitInfo + " • " + DateUtils.formatDate(transaction.getDate()));
+                    binding.btnQuickMarkReturned.setText(returned > 0 ? "⏳ " + CurrencyUtils.formatRupeeCompact(remaining) + " Left" : "⏳ Pending / Split");
                     binding.btnQuickMarkReturned.setBackgroundTintList(ColorStateList.valueOf(ContextCompat.getColor(context, R.color.lent_orange_light)));
                     binding.btnQuickMarkReturned.setTextColor(ContextCompat.getColor(context, R.color.lent_orange));
                 }
@@ -146,10 +158,15 @@ public class TransactionAdapter extends ListAdapter<Transaction, TransactionAdap
                     binding.btnQuickMarkReturned.setBackgroundTintList(ColorStateList.valueOf(ContextCompat.getColor(context, R.color.income_green_light)));
                     binding.btnQuickMarkReturned.setTextColor(ContextCompat.getColor(context, R.color.income_green));
                 } else {
-                    binding.tvAmount.setText("💼 " + CurrencyUtils.formatRupee(transaction.getAmount()));
+                    double remaining = transaction.getRemainingAmount();
+                    double returned = transaction.getReturnedAmount();
+                    binding.tvAmount.setText("💼 " + CurrencyUtils.formatRupee(remaining));
                     binding.tvAmount.setTextColor(ContextCompat.getColor(context, R.color.lent_purple));
-                    binding.tvSubtitle.setText("Held for " + friendName + " • " + transaction.getCategory() + " • " + DateUtils.formatDate(transaction.getDate()));
-                    binding.btnQuickMarkReturned.setText("⏳ To Return");
+                    String splitInfo = returned > 0
+                            ? " • Given " + CurrencyUtils.formatRupeeCompact(returned) + " of " + CurrencyUtils.formatRupeeCompact(transaction.getAmount())
+                            : "";
+                    binding.tvSubtitle.setText("Held for " + friendName + " • " + transaction.getCategory() + splitInfo + " • " + DateUtils.formatDate(transaction.getDate()));
+                    binding.btnQuickMarkReturned.setText(returned > 0 ? "⏳ " + CurrencyUtils.formatRupeeCompact(remaining) + " Left" : "⏳ To Return / Split");
                     binding.btnQuickMarkReturned.setBackgroundTintList(ColorStateList.valueOf(ContextCompat.getColor(context, R.color.lent_purple_light)));
                     binding.btnQuickMarkReturned.setTextColor(ContextCompat.getColor(context, R.color.lent_purple));
                 }

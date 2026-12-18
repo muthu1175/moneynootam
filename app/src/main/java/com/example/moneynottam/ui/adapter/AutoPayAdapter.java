@@ -88,9 +88,9 @@ public class AutoPayAdapter extends ListAdapter<AutoPayRule, AutoPayAdapter.Auto
 
             if (rule.getLastProcessedDate() > 0) {
                 SimpleDateFormat sdf = new SimpleDateFormat("dd MMM", Locale.getDefault());
-                binding.tvLastExecuted.setText("• Last: " + sdf.format(new Date(rule.getLastProcessedDate())));
+                binding.tvLastExecuted.setText("Last run: " + sdf.format(new Date(rule.getLastProcessedDate())));
             } else {
-                binding.tvLastExecuted.setText("• Starting today");
+                binding.tvLastExecuted.setText("Starting today");
             }
 
             // Category Icon & Color

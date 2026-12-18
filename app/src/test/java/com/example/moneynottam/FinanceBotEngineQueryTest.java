@@ -99,4 +99,33 @@ public class FinanceBotEngineQueryTest {
         assertTrue("Normalized string should replace 'epdi' with 'how'", normalized.contains("how"));
         assertTrue("Normalized string should replace 'panam' with 'money'", normalized.contains("money"));
     }
+
+    @Test
+    public void testChatTransactionLogIntentClassification() throws Exception {
+        assertTrue(invokeBooleanHelper("isTransactionLogIntent", "yennnaku expenses la 200 for food in blinkit nu"));
+        assertTrue(invokeBooleanHelper("isTransactionLogIntent", "spent 450 on swiggy dinner"));
+        assertTrue(invokeBooleanHelper("isTransactionLogIntent", "income la 25000 salary"));
+        assertFalse(invokeBooleanHelper("isTransactionLogIntent", "food la evlo selavu panniruken?"));
+        assertFalse(invokeBooleanHelper("isTransactionLogIntent", "can i spend 1500 right now?"));
+    }
+
+    @Test
+    public void testChatTransactionTypeDetection() throws Exception {
+        assertEquals("EXPENSE", invokeStringHelper("detectLogTransactionType", "yennnaku expenses la 200 for food in blinkit"));
+        assertEquals("INCOME", invokeStringHelper("detectLogTransactionType", "received 25000 salary"));
+        assertEquals("SAVING", invokeStringHelper("detectLogTransactionType", "saved 1000 in gold"));
+        assertEquals("LENT", invokeStringHelper("detectLogTransactionType", "lent 500 to ramesh"));
+        assertEquals("BORROWED", invokeStringHelper("detectLogTransactionType", "friend hold 1000 from karthik"));
+    }
+
+    @Test
+    public void testVoiceSpokenNumberAndTamilNormalization() throws Exception {
+        String normalizedSpoken = invokeStringHelper("normalizeVoiceAndTamilInput", "spent two hundred on food");
+        assertTrue(normalizedSpoken.contains("200"));
+        assertTrue(invokeBooleanHelper("isTransactionLogIntent", normalizedSpoken));
+
+        String normalizedTamil = invokeStringHelper("normalizeVoiceAndTamilInput", "உணவு செலவு 200");
+        assertTrue(normalizedTamil.contains("food"));
+        assertTrue(normalizedTamil.contains("selavu"));
+    }
 }

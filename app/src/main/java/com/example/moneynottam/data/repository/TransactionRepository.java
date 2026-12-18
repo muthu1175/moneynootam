@@ -98,6 +98,14 @@ public class TransactionRepository {
         return transactionDao.getTransactionsBetweenDates(startDate, endDate);
     }
 
+    public LiveData<List<Transaction>> getExpenseTransactionsByCategoryBetweenDates(String category, long startDate, long endDate) {
+        return transactionDao.getExpenseTransactionsByCategoryBetweenDates(category, startDate, endDate);
+    }
+
+    public LiveData<List<Transaction>> getExpenseTransactionsBetweenDates(long startDate, long endDate) {
+        return transactionDao.getExpenseTransactionsBetweenDates(startDate, endDate);
+    }
+
     public interface MonthlySummaryCallback {
         void onSummaryLoaded(double income, double expense, double savings, int transactionCount);
     }
@@ -136,13 +144,17 @@ public class TransactionRepository {
         return transactionDao.getPendingBorrowedBetweenDates(startDate, endDate);
     }
 
+    public LiveData<List<Transaction>> getFriendTransactions() {
+        return transactionDao.getFriendTransactions();
+    }
+
     public LiveData<Double> getOpeningBalanceBeforeDate(long startDate) {
         return transactionDao.getOpeningBalanceBeforeDate(startDate);
     }
 
-    public void updateLoanStatus(long id, String status, long settledDate) {
+    public void updateLoanSettlement(long id, String status, long settledDate, double returnedAmount, String partialHistory) {
         AppDatabase.databaseWriteExecutor.execute(() -> {
-            transactionDao.updateLoanStatus(id, status, settledDate);
+            transactionDao.updateLoanSettlement(id, status, settledDate, returnedAmount, partialHistory);
             com.example.moneynottam.utils.BackupRestoreManager.autoSaveLocalSnapshot(applicationContext);
         });
     }

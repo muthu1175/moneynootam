@@ -16,8 +16,17 @@ import java.util.List;
 
 public class CategorySpendingAdapter extends RecyclerView.Adapter<CategorySpendingAdapter.ViewHolder> {
 
+    public interface OnCategoryClickListener {
+        void onCategoryClick(CategorySpending item);
+    }
+
     private final List<CategorySpending> items = new ArrayList<>();
     private double totalExpense = 0.0;
+    private OnCategoryClickListener listener;
+
+    public void setOnCategoryClickListener(OnCategoryClickListener listener) {
+        this.listener = listener;
+    }
 
     public void setData(List<CategorySpending> newItems, double totalExpense) {
         this.items.clear();
@@ -61,7 +70,7 @@ public class CategorySpendingAdapter extends RecyclerView.Adapter<CategorySpendi
             binding.tvCategoryTotal.setText(CurrencyUtils.formatRupee(item.getTotalAmount()));
 
             int percentage = (int) Math.round((item.getTotalAmount() / totalExpense) * 100.0);
-            String countText = item.getTransactionCount() + " transactions (" + percentage + "%)";
+            String countText = item.getTransactionCount() + " transactions (" + percentage + "%) • Tap for details ➔";
             binding.tvTransactionCount.setText(countText);
 
             int iconRes = CategoryHelper.getCategoryIcon(item.getCategory());
@@ -73,6 +82,12 @@ public class CategorySpendingAdapter extends RecyclerView.Adapter<CategorySpendi
 
             binding.pbCategory.setProgress(percentage);
             binding.pbCategory.setProgressTintList(ColorStateList.valueOf(color));
+
+            itemView.setOnClickListener(v -> {
+                if (listener != null) {
+                    listener.onCategoryClick(item);
+                }
+            });
         }
     }
 }

@@ -83,34 +83,34 @@ public interface TransactionDao {
     @Query("SELECT COUNT(id) FROM transactions WHERE date >= :startDate AND date <= :endDate")
     int getTransactionCountBetweenDatesSync(long startDate, long endDate);
 
-    @Query("SELECT COALESCE(SUM(amount), 0.0) FROM transactions WHERE type = 'LENT' AND (loanStatus = 'PENDING' OR loanStatus IS NULL)")
+    @Query("SELECT COALESCE(SUM(CASE WHEN (amount - returnedAmount) > 0 THEN (amount - returnedAmount) ELSE 0.0 END), 0.0) FROM transactions WHERE type = 'LENT' AND (loanStatus = 'PENDING' OR loanStatus IS NULL)")
     LiveData<Double> getTotalPendingLent();
 
-    @Query("SELECT COALESCE(SUM(amount), 0.0) FROM transactions WHERE type = 'LENT' AND (loanStatus = 'PENDING' OR loanStatus IS NULL) AND date >= :startDate AND date <= :endDate")
+    @Query("SELECT COALESCE(SUM(CASE WHEN (amount - returnedAmount) > 0 THEN (amount - returnedAmount) ELSE 0.0 END), 0.0) FROM transactions WHERE type = 'LENT' AND (loanStatus = 'PENDING' OR loanStatus IS NULL) AND date >= :startDate AND date <= :endDate")
     LiveData<Double> getPendingLentBetweenDates(long startDate, long endDate);
 
-    @Query("SELECT COALESCE(SUM(amount), 0.0) FROM transactions WHERE type = 'LENT' AND (loanStatus = 'PENDING' OR loanStatus IS NULL)")
+    @Query("SELECT COALESCE(SUM(CASE WHEN (amount - returnedAmount) > 0 THEN (amount - returnedAmount) ELSE 0.0 END), 0.0) FROM transactions WHERE type = 'LENT' AND (loanStatus = 'PENDING' OR loanStatus IS NULL)")
     double getTotalPendingLentSync();
 
-    @Query("SELECT COALESCE(SUM(amount), 0.0) FROM transactions WHERE type = 'LENT' AND (loanStatus = 'PENDING' OR loanStatus IS NULL) AND date >= :startDate AND date <= :endDate")
+    @Query("SELECT COALESCE(SUM(CASE WHEN (amount - returnedAmount) > 0 THEN (amount - returnedAmount) ELSE 0.0 END), 0.0) FROM transactions WHERE type = 'LENT' AND (loanStatus = 'PENDING' OR loanStatus IS NULL) AND date >= :startDate AND date <= :endDate")
     double getPendingLentBetweenDatesSync(long startDate, long endDate);
 
     @Query("SELECT " +
            "(SELECT COALESCE(SUM(amount), 0.0) FROM transactions WHERE type = 'INCOME' AND date < :startDate) - " +
            "(SELECT COALESCE(SUM(amount), 0.0) FROM transactions WHERE type = 'EXPENSE' AND date < :startDate) - " +
            "(SELECT COALESCE(SUM(amount), 0.0) FROM transactions WHERE type = 'SAVING' AND date < :startDate) - " +
-           "(SELECT COALESCE(SUM(amount), 0.0) FROM transactions WHERE type = 'LENT' AND (loanStatus = 'PENDING' OR loanStatus IS NULL) AND date < :startDate)")
+           "(SELECT COALESCE(SUM(CASE WHEN (amount - returnedAmount) > 0 THEN (amount - returnedAmount) ELSE 0.0 END), 0.0) FROM transactions WHERE type = 'LENT' AND (loanStatus = 'PENDING' OR loanStatus IS NULL) AND date < :startDate)")
     LiveData<Double> getOpeningBalanceBeforeDate(long startDate);
 
     @Query("SELECT " +
            "(SELECT COALESCE(SUM(amount), 0.0) FROM transactions WHERE type = 'INCOME' AND date < :startDate) - " +
            "(SELECT COALESCE(SUM(amount), 0.0) FROM transactions WHERE type = 'EXPENSE' AND date < :startDate) - " +
            "(SELECT COALESCE(SUM(amount), 0.0) FROM transactions WHERE type = 'SAVING' AND date < :startDate) - " +
-           "(SELECT COALESCE(SUM(amount), 0.0) FROM transactions WHERE type = 'LENT' AND (loanStatus = 'PENDING' OR loanStatus IS NULL) AND date < :startDate)")
+           "(SELECT COALESCE(SUM(CASE WHEN (amount - returnedAmount) > 0 THEN (amount - returnedAmount) ELSE 0.0 END), 0.0) FROM transactions WHERE type = 'LENT' AND (loanStatus = 'PENDING' OR loanStatus IS NULL) AND date < :startDate)")
     double getOpeningBalanceBeforeDateSync(long startDate);
 
-    @Query("UPDATE transactions SET loanStatus = :loanStatus, settledDate = :settledDate WHERE id = :id")
-    void updateLoanStatus(long id, String loanStatus, long settledDate);
+    @Query("UPDATE transactions SET loanStatus = :loanStatus, settledDate = :settledDate, returnedAmount = :returnedAmount, partialHistory = :partialHistory WHERE id = :id")
+    void updateLoanSettlement(long id, String loanStatus, long settledDate, double returnedAmount, String partialHistory);
 
     @Query("SELECT * FROM transactions WHERE type = 'LENT' ORDER BY date DESC")
     LiveData<List<Transaction>> getLentTransactions();
@@ -118,15 +118,30 @@ public interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE type = 'LENT' ORDER BY date DESC")
     List<Transaction> getLentTransactionsSync();
 
-    @Query("SELECT COALESCE(SUM(amount), 0.0) FROM transactions WHERE type = 'BORROWED' AND (loanStatus = 'PENDING' OR loanStatus IS NULL)")
+    @Query("SELECT COALESCE(SUM(CASE WHEN (amount - returnedAmount) > 0 THEN (amount - returnedAmount) ELSE 0.0 END), 0.0) FROM transactions WHERE type = 'BORROWED' AND (loanStatus = 'PENDING' OR loanStatus IS NULL)")
     LiveData<Double> getTotalPendingBorrowed();
 
-    @Query("SELECT COALESCE(SUM(amount), 0.0) FROM transactions WHERE type = 'BORROWED' AND (loanStatus = 'PENDING' OR loanStatus IS NULL) AND date >= :startDate AND date <= :endDate")
+    @Query("SELECT COALESCE(SUM(CASE WHEN (amount - returnedAmount) > 0 THEN (amount - returnedAmount) ELSE 0.0 END), 0.0) FROM transactions WHERE type = 'BORROWED' AND (loanStatus = 'PENDING' OR loanStatus IS NULL) AND date >= :startDate AND date <= :endDate")
     LiveData<Double> getPendingBorrowedBetweenDates(long startDate, long endDate);
 
-    @Query("SELECT COALESCE(SUM(amount), 0.0) FROM transactions WHERE type = 'BORROWED' AND (loanStatus = 'PENDING' OR loanStatus IS NULL)")
+    @Query("SELECT COALESCE(SUM(CASE WHEN (amount - returnedAmount) > 0 THEN (amount - returnedAmount) ELSE 0.0 END), 0.0) FROM transactions WHERE type = 'BORROWED' AND (loanStatus = 'PENDING' OR loanStatus IS NULL)")
     double getTotalPendingBorrowedSync();
 
     @Query("SELECT * FROM transactions WHERE type = 'BORROWED' ORDER BY date DESC")
     List<Transaction> getBorrowedTransactionsSync();
+
+    @Query("SELECT * FROM transactions WHERE type IN ('BORROWED', 'LENT') ORDER BY CASE WHEN loanStatus = 'PENDING' OR loanStatus IS NULL THEN 0 ELSE 1 END, date DESC, id DESC")
+    LiveData<List<Transaction>> getFriendTransactions();
+
+    @Query("SELECT * FROM transactions WHERE type = 'EXPENSE' AND category = :category AND date >= :startDate AND date <= :endDate ORDER BY date DESC, id DESC")
+    LiveData<List<Transaction>> getExpenseTransactionsByCategoryBetweenDates(String category, long startDate, long endDate);
+
+    @Query("SELECT * FROM transactions WHERE type = 'EXPENSE' AND date >= :startDate AND date <= :endDate ORDER BY date DESC, id DESC")
+    LiveData<List<Transaction>> getExpenseTransactionsBetweenDates(long startDate, long endDate);
+
+    @Query("SELECT * FROM transactions WHERE type = 'EXPENSE' AND date >= :startDate AND date <= :endDate ORDER BY amount DESC")
+    List<Transaction> getExpenseTransactionsSortedByAmountSync(long startDate, long endDate);
+
+    @Query("SELECT category, SUM(amount) as totalAmount, COUNT(id) as transactionCount FROM transactions WHERE type = 'EXPENSE' AND date >= :startDate AND date <= :endDate GROUP BY category ORDER BY totalAmount DESC")
+    List<CategorySpending> getCategoryWiseExpensesBetweenDatesSync(long startDate, long endDate);
 }

@@ -41,7 +41,10 @@ public class AnalyticsFragment extends Fragment {
     private TransactionViewModel viewModel;
     private CategorySpendingAdapter spendingAdapter;
 
-    private int selectedRangeId = R.id.chipAllTime;
+    private int selectedRangeId = R.id.chipThisMonth;
+    private long currentRangeStart = DateUtils.getStartOfMonth();
+    private long currentRangeEnd = DateUtils.getEndOfMonth();
+    private String currentRangeLabel = DateUtils.getCurrentMonthName();
     private LiveData<List<CategorySpending>> currentExpenseCategoryLiveData;
     private LiveData<Double> currentIncomeLiveData;
     private LiveData<Double> currentSavingsLiveData;
@@ -107,12 +110,46 @@ public class AnalyticsFragment extends Fragment {
         bar.getXAxis().setGranularity(1f);
         bar.getXAxis().setValueFormatter(new IndexAxisValueFormatter(new String[]{"Income", "Savings", "Expense"}));
         bar.getLegend().setEnabled(false);
+
+        pie.setOnChartValueSelectedListener(new com.github.mikephil.charting.listener.OnChartValueSelectedListener() {
+            @Override
+            public void onValueSelected(com.github.mikephil.charting.data.Entry e, com.github.mikephil.charting.highlight.Highlight h) {
+                if (e instanceof PieEntry) {
+                    String category = ((PieEntry) e).getLabel();
+                    openExpenseDetailsSheet(category);
+                    pie.highlightValues(null);
+                }
+            }
+
+            @Override
+            public void onNothingSelected() {}
+        });
+
+        bar.setOnChartValueSelectedListener(new com.github.mikephil.charting.listener.OnChartValueSelectedListener() {
+            @Override
+            public void onValueSelected(com.github.mikephil.charting.data.Entry e, com.github.mikephil.charting.highlight.Highlight h) {
+                if (Math.round(e.getX()) == 2 && totalPeriodExpense > 0) {
+                    openExpenseDetailsSheet(com.example.moneynottam.ui.dialog.CategoryExpenseDetailsBottomSheet.ALL_EXPENSES);
+                    bar.highlightValues(null);
+                }
+            }
+
+            @Override
+            public void onNothingSelected() {}
+        });
     }
 
     private void setupRecyclerView() {
         spendingAdapter = new CategorySpendingAdapter();
+        spendingAdapter.setOnCategoryClickListener(item -> openExpenseDetailsSheet(item.getCategory()));
         binding.rvCategorySpending.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.rvCategorySpending.setAdapter(spendingAdapter);
+    }
+
+    private void openExpenseDetailsSheet(String category) {
+        com.example.moneynottam.ui.dialog.CategoryExpenseDetailsBottomSheet
+                .newInstance(category, currentRangeLabel, currentRangeStart, currentRangeEnd)
+                .show(getParentFragmentManager(), "CategoryExpenseDetailsSheet");
     }
 
     private DateUtils.MonthItem customSelectedMonth = null;
@@ -167,41 +204,51 @@ public class AnalyticsFragment extends Fragment {
         }
 
         if (selectedRangeId == R.id.chipThisMonth) {
-            long start = DateUtils.getStartOfMonth();
-            long end = DateUtils.getEndOfMonth();
-            currentExpenseCategoryLiveData = viewModel.getCategoryWiseExpensesBetweenDates(start, end);
-            currentIncomeLiveData = viewModel.getIncomeBetweenDates(start, end);
-            currentSavingsLiveData = viewModel.getSavingsBetweenDates(start, end);
-            currentExpenseLiveData = viewModel.getExpenseBetweenDates(start, end);
+            currentRangeStart = DateUtils.getStartOfMonth();
+            currentRangeEnd = DateUtils.getEndOfMonth();
+            currentRangeLabel = DateUtils.getCurrentMonthName();
+            currentExpenseCategoryLiveData = viewModel.getCategoryWiseExpensesBetweenDates(currentRangeStart, currentRangeEnd);
+            currentIncomeLiveData = viewModel.getIncomeBetweenDates(currentRangeStart, currentRangeEnd);
+            currentSavingsLiveData = viewModel.getSavingsBetweenDates(currentRangeStart, currentRangeEnd);
+            currentExpenseLiveData = viewModel.getExpenseBetweenDates(currentRangeStart, currentRangeEnd);
         } else if (selectedRangeId == R.id.chipLastMonth) {
-            long start = DateUtils.getStartOfPreviousMonth();
-            long end = DateUtils.getEndOfPreviousMonth();
-            currentExpenseCategoryLiveData = viewModel.getCategoryWiseExpensesBetweenDates(start, end);
-            currentIncomeLiveData = viewModel.getIncomeBetweenDates(start, end);
-            currentSavingsLiveData = viewModel.getSavingsBetweenDates(start, end);
-            currentExpenseLiveData = viewModel.getExpenseBetweenDates(start, end);
+            currentRangeStart = DateUtils.getStartOfPreviousMonth();
+            currentRangeEnd = DateUtils.getEndOfPreviousMonth();
+            currentRangeLabel = DateUtils.getPreviousMonthName();
+            currentExpenseCategoryLiveData = viewModel.getCategoryWiseExpensesBetweenDates(currentRangeStart, currentRangeEnd);
+            currentIncomeLiveData = viewModel.getIncomeBetweenDates(currentRangeStart, currentRangeEnd);
+            currentSavingsLiveData = viewModel.getSavingsBetweenDates(currentRangeStart, currentRangeEnd);
+            currentExpenseLiveData = viewModel.getExpenseBetweenDates(currentRangeStart, currentRangeEnd);
         } else if (selectedRangeId == R.id.chipPickMonth && customSelectedMonth != null) {
             if ("ALL".equals(customSelectedMonth.getKey())) {
+                currentRangeStart = 0L;
+                currentRangeEnd = Long.MAX_VALUE;
+                currentRangeLabel = "All Time";
                 currentExpenseCategoryLiveData = viewModel.getCategoryWiseExpenses();
                 currentIncomeLiveData = viewModel.getTotalIncome();
                 currentSavingsLiveData = viewModel.getTotalSavings();
                 currentExpenseLiveData = viewModel.getTotalExpense();
             } else {
-                long start = customSelectedMonth.getStartTimestamp();
-                long end = customSelectedMonth.getEndTimestamp();
-                currentExpenseCategoryLiveData = viewModel.getCategoryWiseExpensesBetweenDates(start, end);
-                currentIncomeLiveData = viewModel.getIncomeBetweenDates(start, end);
-                currentSavingsLiveData = viewModel.getSavingsBetweenDates(start, end);
-                currentExpenseLiveData = viewModel.getExpenseBetweenDates(start, end);
+                currentRangeStart = customSelectedMonth.getStartTimestamp();
+                currentRangeEnd = customSelectedMonth.getEndTimestamp();
+                currentRangeLabel = customSelectedMonth.getDisplayName();
+                currentExpenseCategoryLiveData = viewModel.getCategoryWiseExpensesBetweenDates(currentRangeStart, currentRangeEnd);
+                currentIncomeLiveData = viewModel.getIncomeBetweenDates(currentRangeStart, currentRangeEnd);
+                currentSavingsLiveData = viewModel.getSavingsBetweenDates(currentRangeStart, currentRangeEnd);
+                currentExpenseLiveData = viewModel.getExpenseBetweenDates(currentRangeStart, currentRangeEnd);
             }
         } else if (selectedRangeId == R.id.chipThisWeek) {
-            long start = DateUtils.getStartOfWeek();
-            long end = DateUtils.getEndOfWeek();
-            currentExpenseCategoryLiveData = viewModel.getCategoryWiseExpensesBetweenDates(start, end);
-            currentIncomeLiveData = viewModel.getIncomeBetweenDates(start, end);
-            currentSavingsLiveData = viewModel.getSavingsBetweenDates(start, end);
-            currentExpenseLiveData = viewModel.getExpenseBetweenDates(start, end);
+            currentRangeStart = DateUtils.getStartOfWeek();
+            currentRangeEnd = DateUtils.getEndOfWeek();
+            currentRangeLabel = "This Week";
+            currentExpenseCategoryLiveData = viewModel.getCategoryWiseExpensesBetweenDates(currentRangeStart, currentRangeEnd);
+            currentIncomeLiveData = viewModel.getIncomeBetweenDates(currentRangeStart, currentRangeEnd);
+            currentSavingsLiveData = viewModel.getSavingsBetweenDates(currentRangeStart, currentRangeEnd);
+            currentExpenseLiveData = viewModel.getExpenseBetweenDates(currentRangeStart, currentRangeEnd);
         } else {
+            currentRangeStart = 0L;
+            currentRangeEnd = Long.MAX_VALUE;
+            currentRangeLabel = "All Time";
             currentExpenseCategoryLiveData = viewModel.getCategoryWiseExpenses();
             currentIncomeLiveData = viewModel.getTotalIncome();
             currentSavingsLiveData = viewModel.getTotalSavings();

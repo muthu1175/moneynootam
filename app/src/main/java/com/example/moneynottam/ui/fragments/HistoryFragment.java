@@ -35,7 +35,7 @@ public class HistoryFragment extends Fragment implements TransactionAdapter.OnTr
     private String currentFilterType = "ALL";
 
     private List<DateUtils.MonthItem> monthItems = new ArrayList<>();
-    private int selectedMonthIndex = 0; // Default to "All Time History"
+    private int selectedMonthIndex = 1; // Default to "This Month"
 
     private LiveData<List<Transaction>> activeTransactionsLiveData;
     private double currentMonthIncome = 0.0;
@@ -55,6 +55,7 @@ public class HistoryFragment extends Fragment implements TransactionAdapter.OnTr
         viewModel = new ViewModelProvider(requireActivity()).get(TransactionViewModel.class);
 
         monthItems = DateUtils.getPastMonthsList(24);
+        selectedMonthIndex = monthItems.size() > 1 ? 1 : 0; // Default to This Month
 
         setupRecyclerView();
         setupSearchAndFilter();
@@ -230,6 +231,15 @@ public class HistoryFragment extends Fragment implements TransactionAdapter.OnTr
             }
         }
 
+        if (Transaction.TYPE_BORROWED.equals(currentFilterType) || Transaction.TYPE_LENT.equals(currentFilterType)) {
+            java.util.Collections.sort(filteredList, (a, b) -> {
+                boolean aPending = Transaction.STATUS_PENDING.equals(a.getLoanStatus()) || a.getLoanStatus() == null;
+                boolean bPending = Transaction.STATUS_PENDING.equals(b.getLoanStatus()) || b.getLoanStatus() == null;
+                if (aPending != bPending) return aPending ? -1 : 1;
+                return Long.compare(b.getDate(), a.getDate());
+            });
+        }
+
         if (filteredList.isEmpty()) {
             adapter.submitList(null);
             binding.rvAllTransactions.setVisibility(View.GONE);
@@ -254,21 +264,23 @@ public class HistoryFragment extends Fragment implements TransactionAdapter.OnTr
 
     @Override
     public void onLoanStatusToggle(Transaction transaction) {
-        String friendName = (transaction.getBorrowerName() != null && !transaction.getBorrowerName().trim().isEmpty())
-                ? transaction.getBorrowerName().trim()
-                : "Friend";
-        boolean isBorrowed = Transaction.TYPE_BORROWED.equals(transaction.getType());
-
-        if (Transaction.STATUS_PENDING.equals(transaction.getLoanStatus())) {
-            viewModel.markLoanAsSettled(transaction);
-            if (isBorrowed) {
-                Toast.makeText(requireContext(), "Returned " + CurrencyUtils.formatRupee(transaction.getAmount()) + " back to " + friendName + "! ✅", Toast.LENGTH_SHORT).show();
-            } else {
-                Toast.makeText(requireContext(), "Loan from " + friendName + " marked as Returned! " + CurrencyUtils.formatRupee(transaction.getAmount()) + " added back to balance.", Toast.LENGTH_SHORT).show();
-            }
+        if (Transaction.STATUS_PENDING.equals(transaction.getLoanStatus()) || transaction.getLoanStatus() == null) {
+            com.example.moneynottam.ui.dialog.PartialSettlementBottomSheet.newInstance(transaction)
+                    .show(getParentFragmentManager(), "PartialSettlementSheet");
         } else {
-            viewModel.markLoanAsPending(transaction);
-            Toast.makeText(requireContext(), isBorrowed ? "Marked as Holding (To Return)." : "Loan marked as Pending.", Toast.LENGTH_SHORT).show();
+            boolean isBorrowed = Transaction.TYPE_BORROWED.equals(transaction.getType());
+            String history = transaction.getPartialHistory() != null && !transaction.getPartialHistory().trim().isEmpty()
+                    ? "\n\nSplit History:\n" + transaction.getPartialHistory().trim()
+                    : "";
+            new AlertDialog.Builder(requireContext())
+                    .setTitle(isBorrowed ? "Friend Hold Settled ✅" : "Loan Settled ✅")
+                    .setMessage("This record is fully settled (" + CurrencyUtils.formatRupee(transaction.getAmount()) + ")." + history)
+                    .setPositiveButton("Close", null)
+                    .setNeutralButton("Re-open Pending", (d, w) -> {
+                        viewModel.markLoanAsPending(transaction);
+                        Toast.makeText(requireContext(), isBorrowed ? "Marked as Holding (To Return)." : "Loan marked as Pending.", Toast.LENGTH_SHORT).show();
+                    })
+                    .show();
         }
     }
 

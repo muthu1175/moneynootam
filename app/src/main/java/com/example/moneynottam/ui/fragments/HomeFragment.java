@@ -33,14 +33,15 @@ public class HomeFragment extends Fragment implements TransactionAdapter.OnTrans
     private TransactionAdapter adapter;
     private UserSessionManager sessionManager;
 
-    private boolean isThisMonthOnly = true;
+    private List<DateUtils.MonthItem> periodItems;
+    private int selectedPeriodIndex = 1; // Default to "This Month"
 
     private androidx.lifecycle.LiveData<Double> currentIncomeLiveData;
     private androidx.lifecycle.LiveData<Double> currentSavingsLiveData;
     private androidx.lifecycle.LiveData<Double> currentExpenseLiveData;
     private androidx.lifecycle.LiveData<Double> currentPendingLentLiveData;
     private androidx.lifecycle.LiveData<Double> currentPendingBorrowedLiveData;
-    private androidx.lifecycle.LiveData<Double> currentOpeningBalanceLiveData;
+    private androidx.lifecycle.LiveData<Double> currentTotalBalanceLiveData;
     private androidx.lifecycle.LiveData<List<Transaction>> currentTransactionsLiveData;
 
     private double monthlyIncome = 0.0;
@@ -48,7 +49,6 @@ public class HomeFragment extends Fragment implements TransactionAdapter.OnTrans
     private double monthlyExpense = 0.0;
     private double monthlyPendingLent = 0.0;
     private double totalPendingBorrowed = 0.0;
-    private double openingCarryoverBalance = 0.0;
 
     @Nullable
     @Override
@@ -64,6 +64,13 @@ public class HomeFragment extends Fragment implements TransactionAdapter.OnTrans
         sessionManager = new UserSessionManager(requireContext());
 
         binding.tvUserGreeting.setText("Hello, " + sessionManager.getUserName() + " 👋");
+
+        periodItems = DateUtils.getPastMonthsList(24);
+        if (periodItems.size() > 1) {
+            selectedPeriodIndex = 1; // This Month
+        } else {
+            selectedPeriodIndex = 0;
+        }
 
         setupRecyclerView();
         observePeriodData();
@@ -89,7 +96,47 @@ public class HomeFragment extends Fragment implements TransactionAdapter.OnTrans
         });
 
         setupAutoPayCard();
+        setupFriendMoneyCard();
         viewModel.triggerAutoPayCheck(null);
+    }
+
+    private void setupFriendMoneyCard() {
+        binding.cardFriendMoney.setOnClickListener(v -> {
+            com.example.moneynottam.ui.dialog.FriendMoneyBottomSheet.newInstance()
+                    .show(getParentFragmentManager(), "FriendMoneySheet");
+        });
+
+        viewModel.getFriendTransactions().observe(getViewLifecycleOwner(), list -> {
+            if (binding == null) return;
+            double pendingHeld = 0.0;
+            double pendingLent = 0.0;
+            int pendingCount = 0;
+            if (list != null) {
+                for (Transaction t : list) {
+                    boolean isPending = Transaction.STATUS_PENDING.equals(t.getLoanStatus()) || t.getLoanStatus() == null;
+                    if (!isPending) continue;
+                    pendingCount++;
+                    if (Transaction.TYPE_BORROWED.equals(t.getType())) {
+                        pendingHeld += t.getRemainingAmount();
+                    } else if (Transaction.TYPE_LENT.equals(t.getType())) {
+                        pendingLent += t.getRemainingAmount();
+                    }
+                }
+            }
+
+            if (pendingCount > 0) {
+                StringBuilder sb = new StringBuilder();
+                if (pendingHeld > 0) sb.append("Hold: ").append(CurrencyUtils.formatRupeeCompact(pendingHeld));
+                if (pendingLent > 0) {
+                    if (sb.length() > 0) sb.append(" • ");
+                    sb.append("Lent: ").append(CurrencyUtils.formatRupeeCompact(pendingLent));
+                }
+                sb.append(" • Tap to Split / Return ➔");
+                binding.tvFriendMoneySubtitle.setText(sb.toString());
+            } else {
+                binding.tvFriendMoneySubtitle.setText("No pending holds/loans • Tap to add or view ➔");
+            }
+        });
     }
 
     private void setupAutoPayCard() {
@@ -136,11 +183,17 @@ public class HomeFragment extends Fragment implements TransactionAdapter.OnTrans
 
     private void setupPeriodToggle() {
         binding.btnToggleRange.setOnClickListener(v -> {
-            CharSequence[] options = {"This Month (" + DateUtils.getCurrentMonthName() + ")", "All Time"};
+            if (periodItems == null || periodItems.isEmpty()) {
+                periodItems = DateUtils.getPastMonthsList(24);
+            }
+            String[] options = new String[periodItems.size()];
+            for (int i = 0; i < periodItems.size(); i++) {
+                options[i] = periodItems.get(i).getDisplayName();
+            }
             new AlertDialog.Builder(requireContext())
-                    .setTitle("Select Dashboard View")
-                    .setSingleChoiceItems(options, isThisMonthOnly ? 0 : 1, (dialog, which) -> {
-                        isThisMonthOnly = (which == 0);
+                    .setTitle("Select Dashboard Period / Month")
+                    .setSingleChoiceItems(options, selectedPeriodIndex, (dialog, which) -> {
+                        selectedPeriodIndex = which;
                         dialog.dismiss();
                         observePeriodData();
                     })
@@ -178,8 +231,17 @@ public class HomeFragment extends Fragment implements TransactionAdapter.OnTrans
         if (currentExpenseLiveData != null) currentExpenseLiveData.removeObservers(getViewLifecycleOwner());
         if (currentPendingLentLiveData != null) currentPendingLentLiveData.removeObservers(getViewLifecycleOwner());
         if (currentPendingBorrowedLiveData != null) currentPendingBorrowedLiveData.removeObservers(getViewLifecycleOwner());
-        if (currentOpeningBalanceLiveData != null) currentOpeningBalanceLiveData.removeObservers(getViewLifecycleOwner());
+        if (currentTotalBalanceLiveData != null) currentTotalBalanceLiveData.removeObservers(getViewLifecycleOwner());
         if (currentTransactionsLiveData != null) currentTransactionsLiveData.removeObservers(getViewLifecycleOwner());
+
+        if (periodItems == null || periodItems.isEmpty()) {
+            periodItems = DateUtils.getPastMonthsList(24);
+        }
+        if (selectedPeriodIndex < 0 || selectedPeriodIndex >= periodItems.size()) {
+            selectedPeriodIndex = periodItems.size() > 1 ? 1 : 0;
+        }
+        DateUtils.MonthItem selectedPeriod = periodItems.get(selectedPeriodIndex);
+        boolean isAllTime = "ALL".equals(selectedPeriod.getKey());
 
         currentPendingBorrowedLiveData = viewModel.getTotalPendingBorrowed();
         currentPendingBorrowedLiveData.observe(getViewLifecycleOwner(), borrowed -> {
@@ -187,18 +249,26 @@ public class HomeFragment extends Fragment implements TransactionAdapter.OnTrans
             updateBalanceSubLabel();
         });
 
-        if (isThisMonthOnly) {
-            binding.tvActiveMonthBadge.setText("🗓️ " + DateUtils.getCurrentMonthName());
-            binding.btnToggleRange.setText("This Month ▾");
+        if (!isAllTime) {
+            String badgeTitle = selectedPeriod.isCurrentMonth()
+                    ? DateUtils.getCurrentMonthName()
+                    : selectedPeriod.getDisplayName().replace(" (Last Month)", "");
+            binding.tvActiveMonthBadge.setText("🗓️ " + badgeTitle);
+            if (selectedPeriod.isCurrentMonth()) {
+                binding.btnToggleRange.setText("This Month ▾");
+            } else if (selectedPeriodIndex == 2) {
+                binding.btnToggleRange.setText("Last Month ▾");
+            } else {
+                binding.btnToggleRange.setText(selectedPeriod.getKey() + " ▾");
+            }
 
-            long start = DateUtils.getStartOfMonth();
-            long end = DateUtils.getEndOfMonth();
+            long start = selectedPeriod.getStartTimestamp();
+            long end = selectedPeriod.getEndTimestamp();
 
             currentIncomeLiveData = viewModel.getIncomeBetweenDates(start, end);
             currentSavingsLiveData = viewModel.getSavingsBetweenDates(start, end);
             currentExpenseLiveData = viewModel.getExpenseBetweenDates(start, end);
             currentPendingLentLiveData = viewModel.getPendingLentBetweenDates(start, end);
-            currentOpeningBalanceLiveData = viewModel.getOpeningBalanceBeforeDate(start);
             currentTransactionsLiveData = viewModel.getTransactionsBetweenDates(start, end);
 
             currentIncomeLiveData.observe(getViewLifecycleOwner(), inc -> {
@@ -224,11 +294,6 @@ public class HomeFragment extends Fragment implements TransactionAdapter.OnTrans
                 updateCalculatedBalance();
             });
 
-            currentOpeningBalanceLiveData.observe(getViewLifecycleOwner(), carryover -> {
-                openingCarryoverBalance = carryover != null ? carryover : 0.0;
-                updateCalculatedBalance();
-            });
-
             currentTransactionsLiveData.observe(getViewLifecycleOwner(), transactions -> {
                 if (transactions != null && !transactions.isEmpty()) {
                     adapter.submitList(transactions);
@@ -243,10 +308,10 @@ public class HomeFragment extends Fragment implements TransactionAdapter.OnTrans
         } else {
             binding.tvActiveMonthBadge.setText("🗓️ All Time Summary");
             binding.btnToggleRange.setText("All Time ▾");
-            binding.tvBalanceLabel.setText(R.string.available_balance);
+            updateBalanceSubLabel();
 
-            androidx.lifecycle.LiveData<Double> balLive = viewModel.getTotalBalance();
-            balLive.observe(getViewLifecycleOwner(), balance -> {
+            currentTotalBalanceLiveData = viewModel.getTotalBalance();
+            currentTotalBalanceLiveData.observe(getViewLifecycleOwner(), balance -> {
                 if (balance != null) {
                     binding.tvTotalBalance.setText(CurrencyUtils.formatRupee(balance));
                 } else {
@@ -297,20 +362,15 @@ public class HomeFragment extends Fragment implements TransactionAdapter.OnTrans
     }
 
     private void updateCalculatedBalance() {
-        double balance = openingCarryoverBalance + monthlyIncome - monthlyExpense - monthlySavings - monthlyPendingLent;
+        double balance = monthlyIncome - monthlyExpense - monthlySavings - monthlyPendingLent;
         binding.tvTotalBalance.setText(CurrencyUtils.formatRupee(balance));
         updateBalanceSubLabel();
     }
 
     private void updateBalanceSubLabel() {
         if (binding == null) return;
-        if (isThisMonthOnly && openingCarryoverBalance > 0 && totalPendingBorrowed > 0) {
-            binding.tvBalanceLabel.setText("Incl. " + CurrencyUtils.formatRupeeCompact(openingCarryoverBalance)
-                    + " carryover • 💼 Holding " + CurrencyUtils.formatRupeeCompact(totalPendingBorrowed) + " for friends");
-        } else if (totalPendingBorrowed > 0) {
+        if (totalPendingBorrowed > 0) {
             binding.tvBalanceLabel.setText("💼 Holding " + CurrencyUtils.formatRupeeCompact(totalPendingBorrowed) + " safely for friends");
-        } else if (isThisMonthOnly && openingCarryoverBalance > 0) {
-            binding.tvBalanceLabel.setText("Available to Spend (incl. " + CurrencyUtils.formatRupeeCompact(openingCarryoverBalance) + " from last month)");
         } else {
             binding.tvBalanceLabel.setText(R.string.available_balance);
         }
@@ -329,21 +389,23 @@ public class HomeFragment extends Fragment implements TransactionAdapter.OnTrans
 
     @Override
     public void onLoanStatusToggle(Transaction transaction) {
-        String friendName = (transaction.getBorrowerName() != null && !transaction.getBorrowerName().trim().isEmpty())
-                ? transaction.getBorrowerName().trim()
-                : "Friend";
-        boolean isBorrowed = Transaction.TYPE_BORROWED.equals(transaction.getType());
-
-        if (Transaction.STATUS_PENDING.equals(transaction.getLoanStatus())) {
-            viewModel.markLoanAsSettled(transaction);
-            if (isBorrowed) {
-                Toast.makeText(requireContext(), "Returned " + CurrencyUtils.formatRupee(transaction.getAmount()) + " back to " + friendName + "! ✅", Toast.LENGTH_SHORT).show();
-            } else {
-                Toast.makeText(requireContext(), "Loan from " + friendName + " marked as Returned! " + CurrencyUtils.formatRupee(transaction.getAmount()) + " added back to balance.", Toast.LENGTH_SHORT).show();
-            }
+        if (Transaction.STATUS_PENDING.equals(transaction.getLoanStatus()) || transaction.getLoanStatus() == null) {
+            com.example.moneynottam.ui.dialog.PartialSettlementBottomSheet.newInstance(transaction)
+                    .show(getParentFragmentManager(), "PartialSettlementSheet");
         } else {
-            viewModel.markLoanAsPending(transaction);
-            Toast.makeText(requireContext(), isBorrowed ? "Marked as Holding (To Return)." : "Loan marked as Pending.", Toast.LENGTH_SHORT).show();
+            boolean isBorrowed = Transaction.TYPE_BORROWED.equals(transaction.getType());
+            String history = transaction.getPartialHistory() != null && !transaction.getPartialHistory().trim().isEmpty()
+                    ? "\n\nSplit History:\n" + transaction.getPartialHistory().trim()
+                    : "";
+            new AlertDialog.Builder(requireContext())
+                    .setTitle(isBorrowed ? "Friend Hold Settled ✅" : "Loan Settled ✅")
+                    .setMessage("This record is fully settled (" + CurrencyUtils.formatRupee(transaction.getAmount()) + ")." + history)
+                    .setPositiveButton("Close", null)
+                    .setNeutralButton("Re-open Pending", (d, w) -> {
+                        viewModel.markLoanAsPending(transaction);
+                        Toast.makeText(requireContext(), isBorrowed ? "Marked as Holding (To Return)." : "Loan marked as Pending.", Toast.LENGTH_SHORT).show();
+                    })
+                    .show();
         }
     }
 

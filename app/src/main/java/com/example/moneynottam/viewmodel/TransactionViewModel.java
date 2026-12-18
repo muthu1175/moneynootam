@@ -154,16 +154,46 @@ public class TransactionViewModel extends AndroidViewModel {
         return repository.getPendingBorrowedBetweenDates(start, end);
     }
 
+    public LiveData<List<Transaction>> getFriendTransactions() {
+        return repository.getFriendTransactions();
+    }
+
     public void markLoanAsSettled(Transaction transaction) {
         if (transaction != null) {
-            repository.updateLoanStatus(transaction.getId(), Transaction.STATUS_SETTLED, System.currentTimeMillis());
+            String history = transaction.getPartialHistory() != null ? transaction.getPartialHistory() : "";
+            double remaining = transaction.getRemainingAmount();
+            if (remaining > 0) {
+                String entry = "• " + com.example.moneynottam.utils.DateUtils.formatShortDate(System.currentTimeMillis())
+                        + " — " + com.example.moneynottam.utils.CurrencyUtils.formatRupee(remaining) + " (Full Settled)";
+                history = history.isEmpty() ? entry : history + "\n" + entry;
+            }
+            repository.updateLoanSettlement(transaction.getId(), Transaction.STATUS_SETTLED, System.currentTimeMillis(), transaction.getAmount(), history);
         }
     }
 
     public void markLoanAsPending(Transaction transaction) {
         if (transaction != null) {
-            repository.updateLoanStatus(transaction.getId(), Transaction.STATUS_PENDING, 0);
+            repository.updateLoanSettlement(transaction.getId(), Transaction.STATUS_PENDING, 0, 0.0, "");
         }
+    }
+
+    public void recordPartialSettlement(Transaction transaction, double splitAmount, String splitNote) {
+        if (transaction == null || splitAmount <= 0) return;
+        double newReturned = Math.min(transaction.getAmount(), transaction.getReturnedAmount() + splitAmount);
+        boolean isNowSettled = (transaction.getAmount() - newReturned) <= 0.01;
+        if (isNowSettled) {
+            newReturned = transaction.getAmount();
+        }
+        String newStatus = isNowSettled ? Transaction.STATUS_SETTLED : Transaction.STATUS_PENDING;
+        long settledDate = isNowSettled ? System.currentTimeMillis() : 0L;
+
+        String entry = "• " + com.example.moneynottam.utils.DateUtils.formatShortDate(System.currentTimeMillis())
+                + " — " + com.example.moneynottam.utils.CurrencyUtils.formatRupee(splitAmount)
+                + (splitNote != null && !splitNote.trim().isEmpty() ? " (" + splitNote.trim() + ")" : "");
+        String existingHistory = transaction.getPartialHistory() != null ? transaction.getPartialHistory().trim() : "";
+        String updatedHistory = existingHistory.isEmpty() ? entry : existingHistory + "\n" + entry;
+
+        repository.updateLoanSettlement(transaction.getId(), newStatus, settledDate, newReturned, updatedHistory);
     }
 
     public void getMonthlySummaryAsync(long start, long end, TransactionRepository.MonthlySummaryCallback callback) {
@@ -172,6 +202,14 @@ public class TransactionViewModel extends AndroidViewModel {
 
     public LiveData<List<Transaction>> getTransactionsBetweenDates(long start, long end) {
         return repository.getTransactionsBetweenDates(start, end);
+    }
+
+    public LiveData<List<Transaction>> getExpenseTransactionsByCategoryBetweenDates(String category, long start, long end) {
+        return repository.getExpenseTransactionsByCategoryBetweenDates(category, start, end);
+    }
+
+    public LiveData<List<Transaction>> getExpenseTransactionsBetweenDates(long start, long end) {
+        return repository.getExpenseTransactionsBetweenDates(start, end);
     }
 
     public LiveData<Double> getOpeningBalanceBeforeDate(long startDate) {

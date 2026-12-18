@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-@Database(entities = {Transaction.class, com.example.moneynottam.data.model.AutoPayRule.class}, version = 4, exportSchema = false)
+@Database(entities = {Transaction.class, com.example.moneynottam.data.model.AutoPayRule.class}, version = 5, exportSchema = false)
 public abstract class AppDatabase extends RoomDatabase {
 
     public abstract TransactionDao transactionDao();
@@ -58,6 +58,15 @@ public abstract class AppDatabase extends RoomDatabase {
         }
     };
 
+    public static final androidx.room.migration.Migration MIGRATION_4_5 = new androidx.room.migration.Migration(4, 5) {
+        @Override
+        public void migrate(@androidx.annotation.NonNull androidx.sqlite.db.SupportSQLiteDatabase database) {
+            database.execSQL("ALTER TABLE transactions ADD COLUMN returnedAmount REAL NOT NULL DEFAULT 0.0");
+            database.execSQL("ALTER TABLE transactions ADD COLUMN partialHistory TEXT");
+            database.execSQL("UPDATE transactions SET returnedAmount = amount WHERE loanStatus = 'SETTLED'");
+        }
+    };
+
     public static AppDatabase getDatabase(final Context context) {
         Context appContext = context.getApplicationContext();
         String userKey = UserSessionManager.getSanitizedUserKey(appContext);
@@ -73,7 +82,7 @@ public abstract class AppDatabase extends RoomDatabase {
                 migrateLegacyDatabaseIfEligible(appContext, safeKey);
                 String dbName = "moneynottam_db_" + safeKey;
                 db = Room.databaseBuilder(appContext, AppDatabase.class, dbName)
-                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                         .fallbackToDestructiveMigration()
                         .build();
                 INSTANCES.put(safeKey, db);

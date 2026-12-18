@@ -1,10 +1,17 @@
 package com.example.moneynottam.ui.fragments;
 
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.os.Bundle;
+import android.speech.RecognizerIntent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
+import android.widget.Toast;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.view.ViewCompat;
@@ -15,11 +22,39 @@ import com.example.moneynottam.data.model.ChatMessage;
 import com.example.moneynottam.databinding.FragmentChatBinding;
 import com.example.moneynottam.ui.adapter.ChatAdapter;
 import com.example.moneynottam.utils.FinanceBotEngine;
+import java.util.ArrayList;
 
 public class ChatFragment extends Fragment implements com.example.moneynottam.MainActivity.OnKeyboardVisibilityListener {
 
     private FragmentChatBinding binding;
     private ChatAdapter chatAdapter;
+    private ActivityResultLauncher<Intent> voiceInputLauncher;
+
+    @Override
+    public void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        voiceInputLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+                        ArrayList<String> matches = result.getData().getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+                        if (matches != null && !matches.isEmpty()) {
+                            String bestMatch = matches.get(0);
+                            // Prefer candidate with digits if the top recognition spelled out numbers
+                            for (String candidate : matches) {
+                                if (candidate != null && candidate.matches(".*\\d+.*")) {
+                                    bestMatch = candidate;
+                                    break;
+                                }
+                            }
+                            if (bestMatch != null && !bestMatch.trim().isEmpty()) {
+                                sendCustomQuery(bestMatch.trim());
+                            }
+                        }
+                    }
+                }
+        );
+    }
 
     @Nullable
     @Override
@@ -63,8 +98,8 @@ public class ChatFragment extends Fragment implements com.example.moneynottam.Ma
         // Initial welcome message from bot
         if (chatAdapter.getItemCount() == 0) {
             String welcomeText = "Hello! 👋 I'm **Nootam AI**, your smart personal finance assistant.\n\n" +
-                    "I can guide you on budgeting, expense tracking, savings strategies, and smart tips.\n\n" +
-                    "What would you like to know today?";
+                    "You can type or **tap the Mic 🎙️** and speak in Tanglish or English to ask questions or **record expenses/income automatically** (e.g., *'expenses 200 for food in blinkit'* or *'income 15000 salary'*).\n\n" +
+                    "What would you like to do today?";
             chatAdapter.addMessage(new ChatMessage(welcomeText, false, System.currentTimeMillis()));
         }
     }
@@ -124,6 +159,12 @@ public class ChatFragment extends Fragment implements com.example.moneynottam.Ma
 
     private void setupInput() {
         binding.btnSend.setOnClickListener(v -> sendMessage());
+        binding.btnVoice.setOnClickListener(v -> startVoiceRecognition("en-IN"));
+        binding.btnVoice.setOnLongClickListener(v -> {
+            Toast.makeText(requireContext(), "Tamil Voice Mode 🎙️", Toast.LENGTH_SHORT).show();
+            startVoiceRecognition("ta-IN");
+            return true;
+        });
 
         binding.etMessage.setOnFocusChangeListener((v, hasFocus) -> {
             if (hasFocus) {
@@ -143,6 +184,8 @@ public class ChatFragment extends Fragment implements com.example.moneynottam.Ma
     }
 
     private void setupSuggestionChips() {
+        binding.chipPromptAnalyze.setOnClickListener(v -> sendCustomQuery("Analyze my spending and financial health this month"));
+        binding.chipPromptAfford.setOnClickListener(v -> sendCustomQuery("Can I spend 1500 right now?"));
         binding.chipPromptBudget.setOnClickListener(v -> sendCustomQuery("Explain the 50/30/20 budgeting rule"));
         binding.chipPromptSip.setOnClickListener(v -> sendCustomQuery("What is SIP and how does compounding work?"));
         binding.chipPromptGold.setOnClickListener(v -> sendCustomQuery("Should I invest in Gold or Mutual Funds?"));
@@ -151,6 +194,25 @@ public class ChatFragment extends Fragment implements com.example.moneynottam.Ma
         binding.chipPromptSave.setOnClickListener(v -> sendCustomQuery("How can I cut daily expenses and save money?"));
         binding.chipPromptEmergency.setOnClickListener(v -> sendCustomQuery("What is an emergency fund and how to build one?"));
         binding.chipPromptInvest.setOnClickListener(v -> sendCustomQuery("How to control food and dining expenses?"));
+    }
+
+    private void startVoiceRecognition(String languageCode) {
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageCode);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, languageCode);
+        intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+        intent.putExtra(RecognizerIntent.EXTRA_PROMPT,
+                "ta-IN".equals(languageCode)
+                        ? "தமிழில் பேசுங்கள் (எ.கா. உணவு செலவு 200)"
+                        : "Speak in Tanglish or English\n(e.g. 'Expenses 200 for food in Blinkit')");
+        try {
+            voiceInputLauncher.launch(intent);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(requireContext(),
+                    "Voice recognizer not available on this device. Use keyboard mic 🎙️ or type directly.",
+                    Toast.LENGTH_LONG).show();
+        }
     }
 
     private void sendCustomQuery(String query) {

@@ -94,7 +94,20 @@ public class AddEditTransactionBottomSheet extends BottomSheetDialogFragment {
         if (existingTransaction != null) {
             populateExistingData();
         } else {
-            selectedType = Transaction.TYPE_EXPENSE;
+            if (Transaction.TYPE_BORROWED.equals(selectedType)) {
+                binding.toggleType.check(R.id.btnBorrowed);
+                configureFriendDetailsUi(true);
+            } else if (Transaction.TYPE_LENT.equals(selectedType)) {
+                binding.toggleType.check(R.id.btnLent);
+                configureFriendDetailsUi(false);
+            } else if (Transaction.TYPE_INCOME.equals(selectedType)) {
+                binding.toggleType.check(R.id.btnIncome);
+            } else if (Transaction.TYPE_SAVING.equals(selectedType)) {
+                binding.toggleType.check(R.id.btnSaving);
+            } else {
+                selectedType = Transaction.TYPE_EXPENSE;
+                binding.toggleType.check(R.id.btnExpense);
+            }
             updateCategoryChips();
             updateDateButtonText();
         }
@@ -274,9 +287,18 @@ public class AddEditTransactionBottomSheet extends BottomSheetDialogFragment {
             if (Transaction.STATUS_SETTLED.equals(existingTransaction.getLoanStatus())) {
                 selectedLoanStatus = Transaction.STATUS_SETTLED;
                 binding.chipGroupLoanStatus.check(R.id.chipLoanSettled);
+                binding.btnRecordSplitFromEdit.setVisibility(View.GONE);
             } else {
                 selectedLoanStatus = Transaction.STATUS_PENDING;
                 binding.chipGroupLoanStatus.check(R.id.chipLoanPending);
+                binding.btnRecordSplitFromEdit.setVisibility(View.VISIBLE);
+                double rem = existingTransaction.getRemainingAmount();
+                binding.btnRecordSplitFromEdit.setText("💸 Split Return (Left: " + com.example.moneynottam.utils.CurrencyUtils.formatRupee(rem) + ")");
+                binding.btnRecordSplitFromEdit.setOnClickListener(v -> {
+                    dismiss();
+                    PartialSettlementBottomSheet.newInstance(existingTransaction)
+                            .show(getParentFragmentManager(), "PartialSettlementSheet");
+                });
             }
         } else {
             binding.toggleType.check(R.id.btnExpense);
@@ -377,6 +399,9 @@ public class AddEditTransactionBottomSheet extends BottomSheetDialogFragment {
                     existingTransaction.setBorrowerName(borrowerName);
                     existingTransaction.setLoanStatus(loanStatus);
                     existingTransaction.setSettledDate(settledDate);
+                    if (Transaction.STATUS_SETTLED.equals(loanStatus)) {
+                        existingTransaction.setReturnedAmount(amount);
+                    }
                 } else {
                     existingTransaction.setBorrowerName(null);
                     existingTransaction.setLoanStatus(null);

@@ -68,6 +68,8 @@ public class BackupRestoreManager {
                     tObj.put("borrowerName", t.getBorrowerName());
                     tObj.put("loanStatus", t.getLoanStatus());
                     tObj.put("settledDate", t.getSettledDate());
+                    tObj.put("returnedAmount", t.getReturnedAmount());
+                    tObj.put("partialHistory", t.getPartialHistory());
                     txArray.put(tObj);
                 }
             }
@@ -243,6 +245,12 @@ public class BackupRestoreManager {
                     t.setBorrowerName(tObj.optString("borrowerName", ""));
                     t.setLoanStatus(tObj.optString("loanStatus", ""));
                     t.setSettledDate(tObj.optLong("settledDate", 0));
+                    double retAmt = tObj.optDouble("returnedAmount", -1);
+                    if (retAmt < 0) {
+                        retAmt = Transaction.STATUS_SETTLED.equals(t.getLoanStatus()) ? t.getAmount() : 0.0;
+                    }
+                    t.setReturnedAmount(retAmt);
+                    t.setPartialHistory(tObj.optString("partialHistory", ""));
                     txDao.insert(t);
                     txCount++;
                 }

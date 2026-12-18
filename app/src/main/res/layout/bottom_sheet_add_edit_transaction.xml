@@ -205,6 +205,21 @@
                     app:chipIcon="@drawable/ic_sparkle"
                     app:chipIconTint="@color/income_green" />
             </com.google.android.material.chip.ChipGroup>
+
+            <!-- Split / Partial Return Button (Shown when editing an existing Pending record) -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnRecordSplitFromEdit"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="8dp"
+                android:text="💸 Record Split / Partial Return"
+                android:textAllCaps="false"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:visibility="gone"
+                app:cornerRadius="12dp"
+                tools:visibility="visible" />
         </LinearLayout>
 
         <!-- Large Amount Input Card -->
